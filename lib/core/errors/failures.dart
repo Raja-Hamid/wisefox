@@ -4,7 +4,18 @@ import 'package:equatable/equatable.dart';
 class Failure extends Equatable {
   final String message;
 
-  const Failure([this.message = 'An unexpected error occurred.']);
+  static const genericMessage = 'An unexpected error occurred.';
+
+  const Failure([this.message = genericMessage]);
+
+  /// [message] as it may be shown to the user: a blank message, or one that
+  /// leaks a raw object (`Instance of 'PostgrestException'`), becomes
+  /// [genericMessage].
+  String get displayMessage {
+    final text = message.trim();
+    if (text.isEmpty || text.contains('Instance of')) return genericMessage;
+    return text;
+  }
 
   @override
   List<Object?> get props => [message];

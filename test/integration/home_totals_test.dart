@@ -6,7 +6,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:wisefox/dependency_injection.dart';
-import 'package:wisefox/features/dashboard/domain/entities/dashboard_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
@@ -82,17 +81,14 @@ void main() {
 
       final bloc = di<DashboardBloc>();
       addTearDown(bloc.close);
-      bloc.add(FetchDashboardDataRequested());
+      bloc.add(const DashboardStarted());
 
-      final state = await bloc.stream.firstWhere(
-        (s) => s is DashboardSuccess || s is DashboardFailure,
+      final data = await bloc.stream.firstWhere(
+        (s) =>
+            s.status == DashboardStatus.ready ||
+            s.status == DashboardStatus.failure,
       );
-      expect(
-        state,
-        isA<DashboardSuccess<DashboardEntity>>(),
-        reason: state is DashboardFailure ? state.error : null,
-      );
-      final data = (state as DashboardSuccess<DashboardEntity>).entity;
+      expect(data.status, DashboardStatus.ready, reason: data.loadError);
 
       expect(data.incomes, hasLength(incomeCount));
       expect(data.spendings, hasLength(spendingCount));
@@ -101,7 +97,7 @@ void main() {
       expect(data.totalSpending, closeTo(spendingSum, 0.005));
       expect(data.totalBalance, closeTo(incomeSum - spendingSum, 0.005));
       expect(data.totalSaved, closeTo(savedSum, 0.005));
-      expect(data.userName, name);
+      expect(data.user?.fullName, name);
     },
   );
 }

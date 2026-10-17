@@ -7,8 +7,6 @@ import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/core/utilities/validators.dart';
 import 'package:wisefox/features/authorization/domain/entities/auth_entity.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
-import 'package:wisefox/features/authorization/presentation/bloc/auth_event.dart';
-import 'package:wisefox/features/authorization/presentation/bloc/auth_state.dart';
 import 'package:wisefox/core/common/widgets/background_gradient.dart';
 import 'package:wisefox/core/common/widgets/rounded_gradient_button.dart';
 import 'package:wisefox/features/authorization/presentation/widgets/rounded_text_field.dart';
@@ -45,29 +43,33 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, AuthState>(
-      listenWhen: (previous, current) {
-        if (current is AuthLoading) {
-          return current.screenType == AuthScreenType.signUp;
-        }
-        if (current is AuthFailure) {
-          return current.screenType == AuthScreenType.signUp;
-        }
-        if (current is Authenticated) {
-          return current.screenType == AuthScreenType.signUp;
-        }
-        return false;
-      },
-      listener: (context, state) async {
-        if (state is AuthLoading) {
+      listenWhen:
+          (previous, current) =>
+              AuthState.started(previous, current, AuthOperation.signUp) ||
+              (AuthState.actionChanged(previous, current) &&
+                  current.action!.operation == AuthOperation.signUp),
+      listener: (context, state) {
+        final action = state.action;
+        if (state.pending == AuthOperation.signUp) {
           DialogHelpers.showLoading(context, 'Signing Up');
-        } else if (state is AuthFailure) {
-          DialogHelpers.showError(context, state.error);
-        } else if (state is Authenticated) {
+        } else if (action == null) {
+          return;
+        } else if (action.isFailure) {
+          DialogHelpers.showError(context, action.message);
+        } else if (state.signUpResult?.needsEmailConfirmation ?? false) {
+          // No session yet: tell the user to confirm, then go back to
+          // Sign In.
           DialogHelpers.showSuccess(
             context,
-            state.user,
-            onPressed: () => Navigator.of(context).pop(),
+            action.message,
+            onPressed: () {
+              if (context.mounted) Navigator.of(context).maybePop();
+            },
           );
+        } else {
+          // A session opened: the gate opens the app (this screen may
+          // already be gone) and flags the welcome toast for the shell.
+          DialogHelpers.closeDialog(context);
         }
       },
       child: CupertinoPageScaffold(

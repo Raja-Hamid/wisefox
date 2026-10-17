@@ -1,13 +1,11 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wisefox/app.dart';
 import 'package:wisefox/dependency_injection.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
-import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
-import 'package:wisefox/features/onboarding/presentation/screens/splash_screen.dart';
-import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:wisefox/features/authorization/presentation/bloc/session_bloc.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,25 +25,20 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Only app-wide blocs live here. DashboardBloc and ProfileBloc belong to
+    // the AuthenticatedShell, so they are recreated for every session.
     return ScreenUtilInit(
       designSize: const Size(393, 873),
       minTextAdapt: true,
       splitScreenMode: true,
       child: MultiBlocProvider(
         providers: [
-          BlocProvider<AuthBloc>(create: (_) => di<AuthBloc>()),
-          BlocProvider<DashboardBloc>(create: (_) => di<DashboardBloc>()),
-          BlocProvider<ProfileBloc>(create: (_) => di<ProfileBloc>()),
-        ],
-        child: CupertinoApp(
-          debugShowCheckedModeBanner: false,
-          theme: CupertinoThemeData(
-            textTheme: CupertinoTextThemeData(
-              textStyle: TextStyle(fontFamily: 'Plus Jakarta Sans'),
-            ),
+          BlocProvider<SessionBloc>(
+            create: (_) => di<SessionBloc>()..add(const SessionStarted()),
           ),
-          home: SplashScreen(),
-        ),
+          BlocProvider<AuthBloc>(create: (_) => di<AuthBloc>()),
+        ],
+        child: WiseFoxApp(onboardingStore: di()),
       ),
     );
   }

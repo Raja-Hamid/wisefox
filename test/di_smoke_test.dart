@@ -11,6 +11,7 @@ import 'package:wisefox/features/authorization/domain/usecases/verify_recovery_o
 import 'package:wisefox/features/authorization/domain/usecases/watch_auth_status_use_case.dart';
 import 'package:wisefox/features/authorization/data/datasources/auth_remote_data_source.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
+import 'package:wisefox/features/authorization/presentation/bloc/session_bloc.dart';
 import 'package:wisefox/features/dashboard/data/datasources/dashboard_remote_data_source.dart';
 import 'package:wisefox/features/dashboard/domain/repositories/dashboard_repository.dart';
 import 'package:wisefox/features/dashboard/domain/usecases/add_contribution_use_case.dart';
@@ -29,6 +30,7 @@ import 'package:wisefox/features/dashboard/domain/usecases/update_income_use_cas
 import 'package:wisefox/features/dashboard/domain/usecases/update_saving_use_case.dart';
 import 'package:wisefox/features/dashboard/domain/usecases/update_spending_use_case.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
+import 'package:wisefox/features/onboarding/data/onboarding_store.dart';
 import 'package:wisefox/features/profile/data/datasources/profile_remote_data_source.dart';
 import 'package:wisefox/features/profile/domain/repositories/profile_repository.dart';
 import 'package:wisefox/features/profile/domain/usecases/delete_account_use_case.dart';
@@ -81,6 +83,9 @@ void main() {
     'ReauthenticateUseCase': () => di<ReauthenticateUseCase>(),
     'WatchAuthStatusUseCase': () => di<WatchAuthStatusUseCase>(),
     'AuthBloc': () => di<AuthBloc>(),
+    'SessionBloc': () => di<SessionBloc>(),
+    // Onboarding
+    'OnboardingStore': () => di<OnboardingStore>(),
     // Dashboard
     'DashboardRemoteDataSource': () => di<DashboardRemoteDataSource>(),
     'DashboardRepository': () => di<DashboardRepository>(),

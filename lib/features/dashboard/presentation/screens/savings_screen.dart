@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
-import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
@@ -23,34 +22,16 @@ class SavingsScreen extends StatefulWidget {
 class _SavingsScreenState extends State<SavingsScreen> {
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<DashboardBloc, DashboardState>(
-      listenWhen: (previous, current) {
-        if (current is DashboardLoading) {
-          return current.screenType == DashboardScreenType.savings;
-        }
-        if (current is DashboardFailure) {
-          return current.screenType == DashboardScreenType.savings;
-        }
-        if (current is DashboardSuccess) {
-          return current.screenType == DashboardScreenType.savings;
-        }
-        return false;
-      },
-      listener: (context, state) {
-        if (state is DashboardLoading) {
-          DialogHelpers.showLoading(context, 'Updating Profile');
-        } else if (state is DashboardFailure) {
-          DialogHelpers.showError(context, state.error);
-        } else if (state is DashboardSuccess) {
-          DialogHelpers.showSuccess(context, 'Profile updated Successfully');
-        }
-      },
+    // Dialogs for adds come from DashboardFeedbackListener in the shell.
+    return BlocBuilder<DashboardBloc, DashboardState>(
+      buildWhen:
+          (previous, current) =>
+              previous.savings != current.savings ||
+              previous.hasData != current.hasData ||
+              previous.status != current.status ||
+              previous.loadError != current.loadError,
       builder: (context, state) {
-        final savings =
-            (state is DashboardSuccess<List<SavingEntity>> &&
-                    state.screenType == DashboardScreenType.savings)
-                ? state.entity
-                : <SavingEntity>[];
+        final savings = state.savings;
         return CupertinoPageScaffold(
           backgroundColor: AppColors.eggWhite,
           child: Padding(
@@ -97,7 +78,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                       ),
                       SizedBox(height: 30.h),
                       Text(
-                        'Rs.2,000,000',
+                        'Rs.${state.totalSaved}',
                         style: TextStyle(
                           color: AppColors.lightGreyish,
                           fontSize: 38.sp,
@@ -148,32 +129,70 @@ class _SavingsScreenState extends State<SavingsScreen> {
                 ),
                 SizedBox(height: 10.h),
                 Expanded(
-                  child: ListView.builder(
-                    itemCount: savings.length,
-                    scrollDirection: Axis.vertical,
-                    shrinkWrap: true,
-                    padding: EdgeInsets.zero,
-                    physics: BouncingScrollPhysics(),
-                    itemBuilder: (context, index) {
-                      return Padding(
-                        padding: EdgeInsets.only(bottom: 20.h),
-                        child: SavingsCard(
-                          description: savings[index].description,
-                          category: savings[index].category,
-                          savedAmount: savings[index].savedAmount,
-                          totalAmount: savings[index].totalAmount,
-                          duration: savings[index].deadline,
-                          height: 175.h,
-                        ),
-                      );
-                    },
-                  ),
+                  child:
+                      !state.hasData
+                          ? Center(
+                            child:
+                                state.status == DashboardStatus.failure
+                                    ? _LoadError(message: state.loadError)
+                                    : const CupertinoActivityIndicator(),
+                          )
+                          : ListView.builder(
+                            itemCount: savings.length,
+                            scrollDirection: Axis.vertical,
+                            shrinkWrap: true,
+                            padding: EdgeInsets.zero,
+                            physics: BouncingScrollPhysics(),
+                            itemBuilder: (context, index) {
+                              return Padding(
+                                padding: EdgeInsets.only(bottom: 20.h),
+                                child: SavingsCard(
+                                  description: savings[index].description,
+                                  category: savings[index].category,
+                                  savedAmount: savings[index].savedAmount,
+                                  totalAmount: savings[index].totalAmount,
+                                  duration: savings[index].deadline,
+                                  height: 175.h,
+                                ),
+                              );
+                            },
+                          ),
                 ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Inline fetch error with a Retry button (no modal for fetches).
+class _LoadError extends StatelessWidget {
+  final String? message;
+
+  const _LoadError({this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          message ?? "Couldn't load your savings.",
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.grey, fontSize: 14.sp),
+        ),
+        CupertinoButton(
+          child: Text(
+            'Retry',
+            style: TextStyle(color: AppColors.purple, fontSize: 14.sp),
+          ),
+          onPressed:
+              () =>
+                  context.read<DashboardBloc>().add(const DashboardRefreshed()),
+        ),
+      ],
     );
   }
 }

@@ -21,6 +21,16 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
   final TextEditingController _deadlineController = TextEditingController();
   SavingsCategory? _selectedCategory;
 
+  /// Picked deadline as a calendar date (local midnight).
+  DateTime? _deadline;
+
+  void _setDeadline(DateTime value) {
+    _deadline = DateTime(value.year, value.month, value.day);
+    final d = _deadline!;
+    _deadlineController.text =
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
   @override
   void dispose() {
     _descriptionController.dispose();
@@ -117,7 +127,7 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
               hintedText: 'Enter Description',
               keyboardType: TextInputType.text,
               controller: _descriptionController,
-              validator: (value) => Validators.validateName(value),
+              validator: (value) => Validators.validateDescription(value),
             ),
             SizedBox(height: 20.h),
             CustomTextField(
@@ -125,12 +135,7 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
               hintedText: 'Enter Amount',
               keyboardType: TextInputType.numberWithOptions(decimal: true),
               controller: _totalAmountController,
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Amount is required';
-                }
-                return null;
-              },
+              validator: (value) => Validators.validateAmount(value),
             ),
             SizedBox(height: 20.h),
             CustomTextField(
@@ -138,21 +143,29 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
               hintedText: 'Enter Amount',
               keyboardType: TextInputType.numberWithOptions(decimal: true),
               controller: _savedAmountController,
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Amount is required';
-                }
-                return null;
-              },
+              validator:
+                  (value) => Validators.validateSavedAmount(
+                    value,
+                    _totalAmountController.text,
+                  ),
             ),
             SizedBox(height: 20.h),
             CustomTextField(
               title: 'Deadline',
               hintedText: 'Enter Date',
-              keyboardType: TextInputType.numberWithOptions(decimal: true),
+              keyboardType: TextInputType.datetime,
               controller: _deadlineController,
               readOnly: true,
+              validator:
+                  (_) => _deadline == null ? 'Deadline is required' : null,
               onTap: () async {
+                final today = DateTime.now();
+                final initial =
+                    _deadline ?? DateTime(today.year, today.month, today.day);
+                // The picker only reports changes, so record the date it
+                // opens on too (otherwise "Done" without scrolling saves
+                // nothing).
+                setState(() => _setDeadline(initial));
                 await showCupertinoModalPopup(
                   context: context,
                   builder: (context) {
@@ -175,13 +188,12 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
                           Expanded(
                             child: CupertinoDatePicker(
                               mode: CupertinoDatePickerMode.date,
-                              initialDateTime: DateTime.now(),
+                              initialDateTime: initial,
                               minimumDate: DateTime(2000),
                               maximumDate: DateTime(2100),
-                              onDateTimeChanged: (DateTime value) {
-                                _deadlineController.text =
-                                    value.toIso8601String();
-                              },
+                              onDateTimeChanged:
+                                  (DateTime value) =>
+                                      setState(() => _setDeadline(value)),
                             ),
                           ),
                         ],
@@ -219,10 +231,14 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
                   Navigator.of(context).pop(
                     SavingEntity(
                       category: _selectedCategory!,
-                      description: _descriptionController.text,
-                      totalAmount: double.parse(_totalAmountController.text),
-                      savedAmount: double.parse(_savedAmountController.text),
-                      deadline: DateTime.parse(_deadlineController.text),
+                      description: _descriptionController.text.trim(),
+                      totalAmount: double.parse(
+                        _totalAmountController.text.trim(),
+                      ),
+                      savedAmount: double.parse(
+                        _savedAmountController.text.trim(),
+                      ),
+                      deadline: _deadline!,
                     ),
                   );
                 }

@@ -7,15 +7,12 @@ import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/core/utilities/validators.dart';
 import 'package:wisefox/features/authorization/domain/entities/auth_entity.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
-import 'package:wisefox/features/authorization/presentation/bloc/auth_event.dart';
-import 'package:wisefox/features/authorization/presentation/bloc/auth_state.dart';
 import 'package:wisefox/features/authorization/presentation/screens/reset_password_screen.dart';
 import 'package:wisefox/features/authorization/presentation/screens/sign_up_screen.dart';
 import 'package:wisefox/core/common/widgets/rounded_gradient_button.dart';
 import 'package:wisefox/features/authorization/presentation/widgets/social_row.dart';
 import 'package:wisefox/features/authorization/presentation/widgets/rounded_text_field.dart';
 import 'package:wisefox/core/common/widgets/background_gradient.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/bottom_nav_bar.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -39,28 +36,20 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, AuthState>(
-      listenWhen: (previous, current) {
-        if (current is AuthLoading) {
-          return current.screenType == AuthScreenType.signIn;
-        }
-        if (current is AuthFailure) {
-          return current.screenType == AuthScreenType.signIn;
-        }
-        if (current is Authenticated) {
-          return current.screenType == AuthScreenType.signIn;
-        }
-        return false;
-      },
+      listenWhen:
+          (previous, current) =>
+              AuthState.started(previous, current, AuthOperation.signIn) ||
+              (AuthState.actionChanged(previous, current) &&
+                  current.action!.operation == AuthOperation.signIn),
+      // Success only closes the dialog: the session gate opens the app.
       listener: (context, state) {
-        if (state is AuthLoading) {
+        final action = state.action;
+        if (state.pending == AuthOperation.signIn) {
           DialogHelpers.showLoading(context, 'Signing In');
-        } else if (state is AuthFailure) {
-          DialogHelpers.showError(context, state.error);
-        } else if (state is Authenticated) {
-          Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-            CupertinoPageRoute(builder: (context) => BottomNavBar()),
-            (Route<dynamic> route) => false,
-          );
+        } else if (action != null && action.isFailure) {
+          DialogHelpers.showError(context, action.message);
+        } else {
+          DialogHelpers.closeDialog(context);
         }
       },
       child: CupertinoPageScaffold(

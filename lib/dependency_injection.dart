@@ -12,6 +12,7 @@ import 'package:wisefox/features/authorization/domain/usecases/sign_up_use_case.
 import 'package:wisefox/features/authorization/domain/usecases/verify_recovery_otp_use_case.dart';
 import 'package:wisefox/features/authorization/domain/usecases/watch_auth_status_use_case.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
+import 'package:wisefox/features/authorization/presentation/bloc/session_bloc.dart';
 import 'package:wisefox/features/dashboard/data/datasources/dashboard_remote_data_source.dart';
 import 'package:wisefox/features/dashboard/data/repositories/dashboard_repository_impl.dart';
 import 'package:wisefox/features/dashboard/domain/repositories/dashboard_repository.dart';
@@ -31,6 +32,7 @@ import 'package:wisefox/features/dashboard/domain/usecases/update_income_use_cas
 import 'package:wisefox/features/dashboard/domain/usecases/update_saving_use_case.dart';
 import 'package:wisefox/features/dashboard/domain/usecases/update_spending_use_case.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
+import 'package:wisefox/features/onboarding/data/onboarding_store.dart';
 import 'package:wisefox/features/profile/data/datasources/profile_remote_data_source.dart';
 import 'package:wisefox/features/profile/data/repositories/profile_repository_impl.dart';
 import 'package:wisefox/features/profile/domain/repositories/profile_repository.dart';
@@ -61,6 +63,9 @@ Future<void> init({SupabaseClient? client}) async {
   final supabaseClient = client ?? Supabase.instance.client;
   di.registerLazySingleton<SupabaseClient>(() => supabaseClient);
 
+  // ONBOARDING
+  di.registerLazySingleton<OnboardingStore>(() => SharedPrefsOnboardingStore());
+
   // AUTH INJECTIONS
   di.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(supabaseClient: di()),
@@ -80,7 +85,13 @@ Future<void> init({SupabaseClient? client}) async {
       signUpUseCase: di(),
       signInUseCase: di(),
       requestPasswordResetUseCase: di(),
+      verifyRecoveryOtpUseCase: di(),
+      setNewPasswordUseCase: di(),
     ),
+  );
+  // Provided once at the root (main.dart), so a factory is enough.
+  di.registerFactory(
+    () => SessionBloc(watchAuthStatusUseCase: di(), signOutUseCase: di()),
   );
 
   // DASHBOARD INJECTIONS
@@ -108,12 +119,16 @@ Future<void> init({SupabaseClient? client}) async {
   di.registerFactory(
     () => DashboardBloc(
       fetchDashboardDataUseCase: di(),
-      fetchIncomesUseCase: di(),
-      fetchSavingsUseCase: di(),
-      fetchSpendingsUseCase: di(),
       addIncomeUseCase: di(),
-      addSavingUseCase: di(),
+      updateIncomeUseCase: di(),
+      deleteIncomeUseCase: di(),
       addSpendingUseCase: di(),
+      updateSpendingUseCase: di(),
+      deleteSpendingUseCase: di(),
+      addSavingUseCase: di(),
+      updateSavingUseCase: di(),
+      deleteSavingUseCase: di(),
+      addContributionUseCase: di(),
     ),
   );
 
@@ -134,10 +149,15 @@ Future<void> init({SupabaseClient? client}) async {
   di.registerLazySingleton(() => DeleteAccountUseCase(repository: di()));
   di.registerFactory(
     () => ProfileBloc(
-      signOutUseCase: di(),
       fetchProfileDataUseCase: di(),
       updateProfileUseCase: di(),
       updatePasswordUseCase: di(),
+      reauthenticateUseCase: di(),
+      uploadAvatarUseCase: di(),
+      removeAvatarUseCase: di(),
+      updateCurrencyUseCase: di(),
+      deleteAccountUseCase: di(),
+      signOutUseCase: di(),
     ),
   );
 }

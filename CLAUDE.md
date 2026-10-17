@@ -16,7 +16,10 @@ flutter test                                       # unit/widget tests; the inte
 flutter test test/path/x_test.dart                 # single file
 flutter test --plain-name "name" test/x_test.dart  # single test by name
 flutter test -t integration --run-skipped -j 1 --dart-define-from-file=env/local.ios.json   # live smoke tests against local Supabase
+flutter test integration_test/session_flow_test.dart -d <device> --dart-define-from-file=env/local.android.json   # on-device sign-in → tabs → sign-out (emulator: Pixel_7_Pro; use env/local.ios.json on an iOS simulator)
 ```
+
+- The `-t integration` run only covers `test/`. `integration_test/session_flow_test.dart` needs a device or simulator and is a required gate before signing off any change to the session gate, the shell or tabs: run `supabase db reset`, then the device command above.
 
 - Android builds need JDK 17 or 21 (`flutter config --jdk-dir=<path>`); Android Studio's bundled Java 25 cannot run Gradle 8. Toolchain: Gradle 8.14.3, AGP 8.11.1, Kotlin 2.2.20 (Flutter 3.47's minimums). iOS builds need a full Xcode.
 - There is no codegen (no freezed, json_serializable or build_runner). JSON is mapped by hand. There is no CI.
@@ -51,7 +54,7 @@ supabase db lint
 
 Each feature under `lib/features/{authorization,onboarding,dashboard,profile}/` follows clean architecture: `data/{datasources,models,repositories}`, `domain/{entities,repositories,usecases}`, `presentation/{bloc,screens,widgets}`.
 
-**Bootstrap** (`lib/main.dart`): ensureInitialized → transparent status bar → `ScreenUtil.ensureScreenSize()` → `init()` (`Supabase.initialize`, then DI) → `ScreenUtilInit(393x873)` → `MultiBlocProvider[AuthBloc, DashboardBloc, ProfileBloc]` → `CupertinoApp(home: SplashScreen())`.
+**Bootstrap** (`lib/main.dart`): ensureInitialized → transparent status bar → `ScreenUtil.ensureScreenSize()` → `init()` (`Supabase.initialize`, then DI) → `ScreenUtilInit(393x873)` → `MultiBlocProvider[SessionBloc (..add(SessionStarted())), AuthBloc]` → `WiseFoxApp(onboardingStore:)` (`lib/app.dart`: the `CupertinoApp` with the root `navigatorKey` and the session gate, `home: SplashScreen()`). `DashboardBloc` and `ProfileBloc` are not root blocs; `AuthenticatedShell` creates them per session.
 
 **Error / Either flow.**
 - `lib/core/errors/exceptions.dart`: `ServerException({required message})`, `toString() => message`.
@@ -66,25 +69,29 @@ Each feature under `lib/features/{authorization,onboarding,dashboard,profile}/` 
 2. `registerLazySingleton<XRepository>(() => XRepositoryImpl(remoteDataSource: di()))`
 3. `registerLazySingleton(() => SomeUseCase(repository: di()))`
 4. Add the use case as a named param in the bloc's `registerFactory(...)`, and add an `on<Event>` handler in the bloc.
-5. For a new bloc, add it to the root `MultiBlocProvider` in `main.dart`.
+5. Provide a new bloc where its lifetime belongs: app-wide in `main.dart`, per session in `AuthenticatedShell`.
 
-Blocs are registered as factories but created once in the root provider, so each one is a single app-wide instance. Use `context.read<XBloc>()`. Calling `di<XBloc>()` creates a separate, disconnected bloc.
+Blocs are registered as factories. `SessionBloc` and `AuthBloc` are created once in the root provider; `DashboardBloc` and `ProfileBloc` are created by `AuthenticatedShell` and closed with it on sign-out. Use `context.read<XBloc>()`. Calling `di<XBloc>()` creates a separate, disconnected bloc. `OnboardingStore` (`features/onboarding/data/onboarding_store.dart`, shared_preferences key `onboarding_seen`; `InMemoryOnboardingStore` for tests) is a lazy singleton.
 
-**Screen-type state filtering.** One bloc serves many screens, so most states carry an enum tag, and each screen's `listenWhen` filters on its own tag:
-- `AuthScreenType { signIn, signUp, resetPassword }`
-- `DashboardScreenType { home, mainTransactions, savings, statistics }`. `statistics` is never emitted. Fetch/Add Incomes and Spendings all share `mainTransactions`, but nothing listens for that tag.
-- `ProfileScreenType { profile, editProfile, changePassword, settings }`. `settings` is unused.
-- `DashboardSuccess<T>` is generic, so you also have to type-check the payload, e.g. `state is DashboardSuccess<List<SavingEntity>>`. Add handlers emit `DashboardSuccess<String>` (a message) and nothing re-fetches.
-- No screen uses `buildWhen`. Every builder sees every state from every screen of that bloc, which causes several of the bugs below.
+**State shape.** Each feature bloc has one Equatable state with `copyWith`, not a family of state subclasses. Fetches and changes are separate:
+- Fetch events (`DashboardStarted`/`DashboardRefreshed`, `ProfileStarted`/`ProfileRefreshed`) share one handler with `droppable()`, so a second fetch while loading is dropped. They set `status` (`initial, loading, ready, failure`) and `loadError` and never emit an action. A failed refresh keeps the data.
+- Changes (`DashboardMutationEvent`, `ProfileMutationEvent`, every `AuthEvent`) share one handler with `sequential()`. Each emits a one-shot `action` with an increasing `id`: first `pending`, then a result (success, or failure with `failure.displayMessage`, which turns blank or `Instance of ...` messages into `Failure.genericMessage`; fetch `loadError`s use it too). Listeners use `listenWhen` on the action id (`DashboardFeedbackListener.shouldListen`, `ProfileState.actionChanged`, `AuthState.actionChanged`).
+- `DashboardState` holds `user, incomes, spendings, savings` (incomes/spendings newest first, savings by deadline) plus computed `totalBalance`, `totalIncome`, `totalSpending`, `totalSaved`, `monthIncome`/`monthSpending` (`monthIncomeAt(now)` for tests), `recentIncomes(n)`, `recentSpendings(n)`. `hasData` is `user != null`. A change patches only its own list with the row the server returned; nothing refetches. Fetches and changes run in separate handlers, so a fetch counts the changes applied while it was in flight: if any landed, its snapshot is stale and it fetches again (up to 3 tries, then it keeps the patched lists). `UserUpdated(user)` replaces only the user and is ignored before the first load, but a fetch that was in flight during one keeps the newer user. Delete events take `id`.
+- `ProfileState{status, profile, loadError, action{kind, operation}}`. Sign-out and account deletion emit a fresh state. `ProfileState.profileChanged` fires for a new non-null profile.
+- `AuthState{pending, action, signUpResult}`. AuthBloc never navigates. `RecoveryCodeSubmitted` verifies the code and saves the password in one handler (a retry after a failed save skips the used code).
+- Screens use `buildWhen`/`BlocSelector` on the fields they show. Builders show fetch progress and errors inline (spinner, error + Retry); they never open dialogs for fetches.
 
-**UI-state pattern** (`lib/core/utilities/dialog_helpers.dart`). In a listener: Loading → `DialogHelpers.showLoading(context, title)`, Failure → `showError`, Success → `showSuccess(..., onPressed:)` or `closeDialog`. `showSuccess` and `showError` call `closeDialog` first, which pops the root navigator if it can. If no loading dialog is open, that pops a real route.
+**Feedback.** `DashboardFeedbackListener` and `ProfileFeedbackListener` are mounted once, in `AuthenticatedShellView`, above the tabs; screens add no dialog listeners for those blocs. Auth screens each listen to `AuthBloc` filtered by `AuthOperation`. `closeRoute(context)` (profile widgets) closes only that screen's route even when a dialog is on top.
 
-**Navigation / auth flow.** Navigation is imperative `Navigator.push` with `CupertinoPageRoute`. There are no named routes and no router.
-- Splash (700 ms, the only `MaterialPageRoute`) → Onboarding → SignIn ↔ SignUp / ResetPassword. Every step uses `push`, so the user can swipe back. ResetPassword success calls `pushAndRemoveUntil(SignInScreen)`.
-- Sign-in success calls `pushAndRemoveUntil(BottomNavBar)` with `rootNavigator: true`.
-- `BottomNavBar` (`features/dashboard/presentation/widgets/bottom_nav_bar.dart`) is a `CupertinoTabScaffold` with tabs Home, MainTransactions, Statistics and Savings. The tabs have no `CupertinoTabView`, so every push covers the tab bar. Home's "See all" buttons push separate MainTransactions and Statistics instances.
-- Profile is pushed from the Home avatar. Sign-out calls `pushAndRemoveUntil(SignInScreen)` through `Navigator.of(context)`, not the root navigator. This works only because there is no tab navigator.
-- There is no session restore at startup (no `currentSession`, no `onAuthStateChange`). Every launch goes through onboarding and sign-in.
+**UI-state pattern** (`lib/core/utilities/dialog_helpers.dart`). Modal dialogs are for changes only. `showLoading(context, title)` pushes a non-dismissible dialog on the root navigator and remembers its route (a second call replaces it). `closeDialog` removes only that route and does nothing if none is shown, so it can never pop a page. `showSuccess`/`showError(..., onPressed:)` close the loading dialog first. Also `showConfirm` (→ `bool`), `showActionSheet<T>` with `SheetAction<T>` records, and `showToast` (`Toast`, root overlay, one at a time, 2.5 s). In widget tests, a visible loading spinner never settles: use `pump(Duration)` instead of `pumpAndSettle`.
+
+**Session and navigation** (`lib/app.dart`). Imperative `Navigator` with `CupertinoPageRoute`; no router.
+- `SessionBloc` (`features/authorization/presentation/bloc/`) maps `authStateChanges` to `SessionStatus {unknown, authenticated, unauthenticated, recovering}`. Token refresh and `userUpdated` don't change the status. A verified recovery code moves to `recovering` until `RecoveryFinished` (sent by the reset screen only after the new password is saved), which lands on `authenticated`. Leaving the reset screen sends `RecoveryAbandoned` (a no-op unless still recovering): the status moves to `unauthenticated` and the recovery session is signed out (`SignOutUseCase`), so a verified code alone never opens the app. `justSignedUp` drives the welcome toast (`SignUpCompleted` → `WelcomeShown`).
+- Only the gate navigates, from a `BlocListener<SessionBloc>` in `CupertinoApp.builder` with `listenWhen: SessionState.statusChanged` (plus a post-frame check for a status resolved before the first frame). Every move is `pushAndRemoveUntil(..., (_) => false)` on the root navigator: `authenticated` → `AuthenticatedShell`; `unauthenticated` from the splash → Onboarding if `onboarding_seen` is unset, else SignIn; `unauthenticated` after a session (sign-out, deletion, expiry) → always SignIn; `recovering` → `unauthenticated` (reset abandoned) → stay, since the reset screen sits above Sign In; `recovering` and `unknown` → stay. The splash has no timer.
+- The gate also listens to `AuthBloc` and sends `SignUpCompleted` for a session-opening sign-up, because the Sign Up screen is usually gone by then.
+- Signed out: Onboarding (Skip/Finish → `markSeen` + `pushReplacement(SignIn)`) and SignIn → push SignUp / ResetPassword. Sign-in, reset and sign-out success never navigate by hand.
+- `AuthenticatedShell` (`features/dashboard/presentation/screens/authenticated_shell.dart`) provides fresh `DashboardBloc` + `ProfileBloc`, dispatches `DashboardStarted` + `ProfileStarted`, and wraps `BottomNavBar` in `AuthenticatedShellView` (feedback listeners, profile → `UserUpdated`, welcome toast).
+- `BottomNavBar` is a `CupertinoTabScaffold` with a `CupertinoTabController` and one `CupertinoTabView` per tab (`AppTab {home, transactions, statistics, savings}`), so pushed screens keep the tab bar; re-tapping the open tab pops it to its root. `switchTab(context, AppTab.x)` (via the `TabSwitcher` inherited widget) changes tabs; Home's "See all" links use it. Profile is pushed inside the Home tab and reads the shell's `ProfileBloc`; dialogs and toasts use the root navigator/overlay.
 
 **Supabase.**
 - Dashboard and profile queries are scoped by the session uid (`_uid`). Profile updates filter on `id = uid` and return the updated row (`.update().eq('id', uid).select(ProfileModel.columns).single()`), so no refetch is needed. Password changes call `auth.updateUser` (auth `updatePassword` / profile `updatePassword`); `reauthenticate` re-signs in with `signInWithPassword`.
@@ -122,33 +129,23 @@ Blocs are registered as factories but created once in the root provider, so each
 
 ## Known gaps / gotchas
 
-**Data layer (wired but not used by the UI yet)**
-- Update, Delete and contribution use cases are registered in DI, but `DashboardBloc` has no `on<>` handler for the Update/Delete events and no contribution events exist. Dispatching an unhandled event throws a StateError in debug (an assert in `Bloc.add`) and is silently dropped in release. No UI dispatches them. The Delete events still carry the entity; handlers should call the use case with `event.entity.id!`.
-- The dashboard Add handlers drop the saved entity the use case returns and emit `DashboardSuccess<String>` messages.
-- Auth (`VerifyRecoveryOtpUseCase`, `SetNewPasswordUseCase`, `ReauthenticateUseCase`, `WatchAuthStatusUseCase`) and profile (`UpdateCurrencyUseCase`, `UploadAvatarUseCase`, `RemoveAvatarUseCase`, `DeleteAccountUseCase`) use cases are registered but have no bloc events yet.
-- The only dashboard events dispatched from the UI are `FetchDashboardDataRequested` (Home `initState`) and `AddSavingRequested` (Savings). Nothing dispatches Fetch/Add Incomes, Fetch/Add Spendings or `FetchSavingsRequested`.
+**Data layer**
+- Nothing in the UI dispatches the income/spending add/update/delete events, `SavingContributed` or `DeleteSavingRequested` yet (Phase 4). `FetchIncomeUseCase`, `FetchSavingsUseCase`, `FetchSpendingsUseCase` and `FetchContributionsUseCase` are registered but unused by blocs.
+- Local stack: right after sign-in, PostgREST occasionally rejects the brand-new token with PGRST303 "JWT issued at future". Home then shows the generic error inline with Retry; there is no automatic retry.
 
 **Dashboard UI**
-- HomeScreen's builder checks the raw `state is DashboardSuccess` and calls `state.entity.user` dynamically. A String or List payload from another tab throws NoSuchMethodError. The listener ignores Failure, so the loading dialog stays open. `firstName![0]` crashes on a null or empty name. Home shows the name from DashboardBloc, so it goes stale after a profile edit.
-- Savings: the list is always empty because nothing fetches it. The loading and success texts are copy-pasted ("Updating Profile", "Profile updated Successfully"), and every savings success would pop a dialog. After an add, the builder gets `DashboardSuccess<String>`, which empties the list. The total amount is hardcoded.
-- `SavingsBottomSheet`: the Deadline field has no validator and is only set in `onDateTimeChanged`. Tapping Done without scrolling the picker leads to `DateTime.parse('')` → FormatException. A non-numeric amount also throws. The Description field uses `validateName` (should be `validateDescription`, amounts `validateAmount` / `validateSavedAmount`), so it rejects digits. `TransactionsBottomSheet` also uses `validateName` for its title.
-- `SavingsCard` still names its date parameter `duration` (callers pass `saving.deadline`). It references `assets/icons/{vehicle,property,education,gadget,other}.svg`, and none of these files exist. It divides `saved/total` without guarding against zero, and shows the raw `DateTime.toString()`.
-- MainTransactions, Statistics, the charts and the Home income carousel all use hardcoded data and do not touch DashboardBloc. `TransactionsBottomSheet` is a stub: chips do nothing, controllers are not attached, and Save dispatches nothing. Its income categories also leave out `pocketMoney`.
+- Home's balance card shows all-time totals; the income carousel is hardcoded mock data.
+- `SavingsCard` still names its date parameter `duration` (callers pass `saving.deadline`). It references `assets/icons/{vehicle,property,education,gadget,other}.svg`, and none of these files exist (on device the failed loads are uncaught errors, so `integration_test/session_flow_test.dart` doesn't open the Savings tab). It divides `saved/total` without guarding against zero, and shows the raw `DateTime.toString()`.
+- MainTransactions, Statistics, the charts and the Home income carousel all use hardcoded data and do not touch DashboardBloc. `TransactionsBottomSheet` is a stub: chips do nothing, controllers are not attached, and Save dispatches nothing. Its income categories also leave out `pocketMoney`, and its title uses `validateName`.
+- `IncomeCardPreview` and `SavingsCard` overflow at the test font's width; widget tests filter RenderFlex overflow reports.
 
 **Auth**
-- `AuthPasswordReset` has no `screenType`, so `listenWhen` filters it out. The loading dialog stays up and the success message is never shown.
-- `Authenticated.user` is a `String` message ("Signed in: <email>"), not the user. There is no session restore yet even though `WatchAuthStatusUseCase` exists.
-- There is no OTP entry or new-password screen; the reset screen only calls `requestPasswordReset`.
-- The social login row is UI only. The splash screen uses `context` after an `await` without checking `mounted`.
+- The social login row is UI only.
 
 **Profile**
-- Editing a second time does nothing: submit requires `ProfileLoaded`, but the state after an update is `ProfileUpdated`. If EditProfile is reopened in that state, its fields are empty and the avatar shows "null".
-- ProfileScreen has no `buildWhen`, so it goes blank or shows a spinner on states from other profile screens.
-- `CustomTextField` and `RoundedTextField` only see typed text (`onChanged: didChange`, no `initialValue`). Prefilled controllers fail validation until the user edits them.
-- ChangePassword: the show/hide toggle has no `setState`, and passwords are visible by default. It still calls `.trim()` on the password (both when sending and in `validateConfirmPassword`), which contradicts the no-trim rule.
-- `profile_screen.dart` (`entity.firstName![0]`) and `edit_profile_screen.dart` (`entity.firstName?[0]`) throw for a missing or empty first name.
-- After sign-out, `showSuccess` runs with the context of the screen that was just removed and pops twice.
-- The Settings tile and camera button are stubs. TextEditingControllers are never disposed.
+- `CustomTextField` and `RoundedTextField` only see typed text (`onChanged: didChange`, no `initialValue`). Prefilled controllers fail `FormState.validate()` until edited; EditProfile works around it by validating its controllers directly.
+- ChangePassword: the show/hide toggle has no `setState`, and passwords are visible by default.
+- The Settings tile and camera button are stubs (avatar, currency and account-deletion events exist in `ProfileBloc` but have no UI).
 
 **Platform**
 - Android release builds are signed with the debug key.

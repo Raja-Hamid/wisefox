@@ -1,11 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/dependency_injection.dart';
 import 'package:wisefox/features/authorization/presentation/screens/sign_in_screen.dart';
+import 'package:wisefox/features/onboarding/data/onboarding_store.dart';
 
 class OnboardingScreens extends StatefulWidget {
-  const OnboardingScreens({super.key});
+  /// Defaults to the registered [OnboardingStore].
+  final OnboardingStore? store;
+
+  const OnboardingScreens({super.key, this.store});
 
   @override
   State<OnboardingScreens> createState() => _OnboardingScreensState();
@@ -14,6 +21,7 @@ class OnboardingScreens extends StatefulWidget {
 class _OnboardingScreensState extends State<OnboardingScreens> {
   final PageController _pageController = PageController();
   int currentPage = 0;
+  bool _leaving = false;
 
   void nextPage() {
     if (currentPage < titles.length - 1) {
@@ -22,11 +30,19 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
         curve: Curves.easeInOut,
       );
     } else {
-      Navigator.push(
-        context,
-        CupertinoPageRoute(builder: (context) => SignInScreen()),
-      );
+      _finish();
     }
+  }
+
+  /// Skip and Finish: onboarding never shows again, and Sign In replaces it
+  /// so there is nothing to swipe back to.
+  void _finish() {
+    if (_leaving) return;
+    _leaving = true;
+    unawaited((widget.store ?? di<OnboardingStore>()).markSeen());
+    Navigator.of(context).pushReplacement(
+      CupertinoPageRoute(builder: (context) => const SignInScreen()),
+    );
   }
 
   List<String> titles = [
@@ -118,13 +134,7 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
                 CupertinoButton(
                   padding: EdgeInsets.zero,
                   alignment: Alignment.centerLeft,
-                  onPressed:
-                      () => Navigator.push(
-                        context,
-                        CupertinoPageRoute(
-                          builder: (context) => SignInScreen(),
-                        ),
-                      ),
+                  onPressed: _finish,
                   child: Text(
                     'Skip',
                     style: TextStyle(color: AppColors.purple, fontSize: 16),
