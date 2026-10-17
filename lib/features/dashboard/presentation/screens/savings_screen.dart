@@ -162,7 +162,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                           category: savings[index].category,
                           savedAmount: savings[index].savedAmount,
                           totalAmount: savings[index].totalAmount,
-                          duration: savings[index].duration,
+                          duration: savings[index].deadline,
                           height: 175.h,
                         ),
                       );

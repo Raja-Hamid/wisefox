@@ -222,7 +222,7 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
                       description: _descriptionController.text,
                       totalAmount: double.parse(_totalAmountController.text),
                       savedAmount: double.parse(_savedAmountController.text),
-                      duration: DateTime.parse(_deadlineController.text),
+                      deadline: DateTime.parse(_deadlineController.text),
                     ),
                   );
                 }

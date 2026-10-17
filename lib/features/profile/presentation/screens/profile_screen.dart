@@ -157,7 +157,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         SizedBox(height: 10.h),
                         Text(
-                          entity.userName!,
+                          entity.fullName,
                           style: TextStyle(
                             color: AppColors.lightGreyish,
                             fontSize: 20.sp,

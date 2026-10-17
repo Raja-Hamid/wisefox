@@ -14,7 +14,8 @@ class TransactionsBottomSheet extends StatefulWidget {
   });
 
   @override
-  State<TransactionsBottomSheet> createState() => _TransactionsBottomSheetState();
+  State<TransactionsBottomSheet> createState() =>
+      _TransactionsBottomSheetState();
 }
 
 class _TransactionsBottomSheetState extends State<TransactionsBottomSheet> {

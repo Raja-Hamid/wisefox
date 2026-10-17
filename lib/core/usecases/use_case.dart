@@ -1,4 +1,4 @@
-import 'package:wisefox/core/errors/exceptions.dart';
+import 'package:wisefox/core/errors/failures.dart';
 import 'package:fpdart/fpdart.dart';
 
 abstract interface class UseCase<SuccessType, Params> {

@@ -1,16 +1,22 @@
 import 'package:fpdart/fpdart.dart';
-import 'package:wisefox/core/errors/exceptions.dart';
+import 'package:wisefox/core/errors/failures.dart';
 import 'package:wisefox/core/usecases/use_case.dart';
-import 'package:wisefox/features/profile/domain/entities/profile_entity.dart';
 import 'package:wisefox/features/profile/domain/repositories/profile_repository.dart';
 
-class UpdatePasswordUseCase implements UseCase<String, ProfileEntity> {
+class UpdatePasswordUseCase implements UseCase<Unit, UpdatePasswordParams> {
   final ProfileRepository repository;
 
   UpdatePasswordUseCase({required this.repository});
 
   @override
-  Future<Either<Failure, String>> call(ProfileEntity params) {
-    return repository.updatePassword(entity: params);
+  Future<Either<Failure, Unit>> call(UpdatePasswordParams params) {
+    return repository.updatePassword(password: params.password);
   }
+}
+
+class UpdatePasswordParams {
+  /// Sent as typed; never trimmed.
+  final String password;
+
+  const UpdatePasswordParams({required this.password});
 }

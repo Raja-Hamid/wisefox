@@ -177,7 +177,7 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
   - the `guardRemote` mappings
   - repositories returning success or failure
   - a validator table that includes 7- and 8-character passwords
-- `flutter test --tags integration --dart-define-from-file=env/local.ios.json` passes after a `db reset`:
+- `flutter test -t integration --run-skipped -j 1 --dart-define-from-file=env/local.ios.json` passes after a `db reset`:
   - Two users each do full create, read, update and delete.
   - User B gets "Not found" when updating or deleting user A's rows.
   - `saved > total` comes back as a friendly failure.
@@ -401,7 +401,7 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
 - Accessibility labels on icon-only buttons, and tap targets of at least 44 pt.
 - App icons generated with `flutter_launcher_icons` (dev) from a PNG export of `assets/icons/Logo.svg`, replacing the default Flutter icon.
 - `integration_test/app_flow_test.dart`: sign up, add an income and a spending, check the balance, add a goal and contribute, rename the profile and see it on Home, sign out, sign back in, and check the data is still there.
-- `tool/check.sh`: `flutter analyze && flutter test && supabase db reset && supabase test db && flutter test --tags integration --dart-define-from-file=env/local.ios.json`.
+- `tool/check.sh`: `flutter analyze && flutter test && supabase db reset && supabase test db && flutter test -t integration --run-skipped -j 1 --dart-define-from-file=env/local.ios.json`.
 - Update CLAUDE.md to the new architecture and remove the gotchas that are now fixed.
 
 **Done when**

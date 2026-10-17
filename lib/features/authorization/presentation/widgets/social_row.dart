@@ -21,10 +21,7 @@ class SocialRow extends StatelessWidget {
           ),
           child: SvgPicture.asset(
             'assets/icons/Google.svg',
-            colorFilter: ColorFilter.mode(
-              AppColors.white,
-              BlendMode.srcIn,
-            ),
+            colorFilter: ColorFilter.mode(AppColors.white, BlendMode.srcIn),
             height: 25.h,
             width: 25.w,
           ),
@@ -39,10 +36,7 @@ class SocialRow extends StatelessWidget {
           ),
           child: SvgPicture.asset(
             'assets/icons/Microsoft.svg',
-            colorFilter: ColorFilter.mode(
-              AppColors.white,
-              BlendMode.srcIn,
-            ),
+            colorFilter: ColorFilter.mode(AppColors.white, BlendMode.srcIn),
             height: 25.h,
             width: 25.w,
           ),
@@ -57,10 +51,7 @@ class SocialRow extends StatelessWidget {
           ),
           child: SvgPicture.asset(
             'assets/icons/Apple.svg',
-            colorFilter: ColorFilter.mode(
-              AppColors.white,
-              BlendMode.srcIn,
-            ),
+            colorFilter: ColorFilter.mode(AppColors.white, BlendMode.srcIn),
             height: 25.h,
             width: 25.w,
           ),

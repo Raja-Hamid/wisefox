@@ -1,23 +1,28 @@
+import 'package:wisefox/core/utilities/parse.dart';
 import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
 
 class SpendingModel extends SpendingEntity {
-  SpendingModel({
-    required super.id,
+  const SpendingModel({
+    super.id,
     required super.category,
     required super.amount,
-    required super.description,
+    super.description,
     required super.date,
   });
 
+  /// Reads a `spendings` row. Unknown categories read back as
+  /// [SpendingCategory.other].
   factory SpendingModel.fromSupabase({
     required Map<String, dynamic> spendingData,
   }) {
     return SpendingModel(
-      id: spendingData['id'] ?? '',
-      category: spendingData['category'] ?? '',
-      amount: double.tryParse(spendingData['amount']) ?? 0.0,
-      description: spendingData['description'] ?? '',
-      date: DateTime.parse(spendingData['date']),
+      id: spendingData['id'] as String?,
+      category: SpendingCategoryMapper.fromSupabase(
+        spendingData['category'] as String?,
+      ),
+      amount: parseAmount(spendingData['amount']),
+      description: spendingData['description'] as String?,
+      date: parseRequiredDate(spendingData['date']),
     );
   }
 
@@ -30,6 +35,17 @@ class SpendingModel extends SpendingEntity {
       date: entity.date,
     );
   }
+
+  /// Columns written on insert. `id` and `user_id` are filled by the database.
+  Map<String, dynamic> toInsertJson() => {
+    'category': category.toSupabase(),
+    'amount': amount,
+    'description': description,
+    'date': toDbTimestamp(date),
+  };
+
+  /// Columns written on update.
+  Map<String, dynamic> toUpdateJson() => toInsertJson();
 
   SpendingEntity toEntity() {
     return SpendingEntity(

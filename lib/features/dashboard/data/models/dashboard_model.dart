@@ -5,7 +5,7 @@ import 'package:wisefox/features/dashboard/data/models/user_model.dart';
 import 'package:wisefox/features/dashboard/domain/entities/dashboard_entity.dart';
 
 class DashboardModel extends DashboardEntity {
-  DashboardModel({
+  const DashboardModel({
     required super.user,
     required super.incomes,
     required super.spendings,

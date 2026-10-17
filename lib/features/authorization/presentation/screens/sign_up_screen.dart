@@ -135,7 +135,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           validator:
                               (value) => Validators.validateConfirmPassword(
                                 value,
-                                _passwordController.text.trim(),
+                                _passwordController.text,
                               ),
                         ),
                         SizedBox(height: 25.h),
@@ -151,7 +151,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               context.read<AuthBloc>().add(
                                 SignUpRequested(
                                   entity: signUpEntity,
-                                  password: _passwordController.text.trim(),
+                                  password: _passwordController.text,
                                 ),
                               );
                             }

@@ -6,14 +6,19 @@ class UserModel extends UserEntity {
     required super.email,
     required super.firstName,
     required super.lastName,
+    super.avatarPath,
+    super.currency,
   });
 
+  /// Reads a `profiles` row.
   factory UserModel.fromSupabase({required Map<String, dynamic> userData}) {
     return UserModel(
-      id: userData['id'] ?? '',
-      email: userData['email'] ?? '',
-      firstName: userData['first_name'] ?? '',
-      lastName: userData['last_name'] ?? '',
+      id: userData['id'] as String? ?? '',
+      email: userData['email'] as String? ?? '',
+      firstName: userData['first_name'] as String? ?? '',
+      lastName: userData['last_name'] as String? ?? '',
+      avatarPath: userData['avatar_path'] as String?,
+      currency: userData['currency'] as String?,
     );
   }
 }

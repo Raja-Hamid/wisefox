@@ -15,7 +15,7 @@ flutter analyze
 flutter test                                       # unit/widget tests; the integration tag is skipped by default (dart_test.yaml)
 flutter test test/path/x_test.dart                 # single file
 flutter test --plain-name "name" test/x_test.dart  # single test by name
-flutter test -t integration --run-skipped --dart-define-from-file=env/local.ios.json   # live smoke tests against local Supabase
+flutter test -t integration --run-skipped -j 1 --dart-define-from-file=env/local.ios.json   # live smoke tests against local Supabase
 ```
 
 - Android builds need JDK 17 or 21 (`flutter config --jdk-dir=<path>`); Android Studio's bundled Java 25 cannot run Gradle 8. Toolchain: Gradle 8.14.3, AGP 8.11.1, Kotlin 2.2.20 (Flutter 3.47's minimums). iOS builds need a full Xcode.
@@ -53,13 +53,15 @@ Each feature under `lib/features/{authorization,onboarding,dashboard,profile}/` 
 
 **Bootstrap** (`lib/main.dart`): ensureInitialized → transparent status bar → `ScreenUtil.ensureScreenSize()` → `init()` (`Supabase.initialize`, then DI) → `ScreenUtilInit(393x873)` → `MultiBlocProvider[AuthBloc, DashboardBloc, ProfileBloc]` → `CupertinoApp(home: SplashScreen())`.
 
-**Error / Either flow.** The file names are swapped:
-- `lib/core/errors/exceptions.dart` defines `Failure(message)`.
-- `lib/core/errors/failures.dart` defines `ServerException({required message}) implements Exception`, with no `toString` override.
-- Datasources throw `ServerException`. Repositories catch `on ServerException` and return `Left(Failure(e.message))` or `Right(value)` (fpdart). Blocs call `result.fold(...)`. Auth and profile datasources wrap every call in try/catch. The dashboard datasource does not (see gotchas).
-- `UseCase<SuccessType, Params>` (`lib/core/usecases/use_case.dart`) has `Future<Either<Failure, SuccessType>> call(Params)`. Use cases are called like functions, e.g. `useCase(NoParams())`. Most take the entity as Params. Auth uses `SignInParams` / `SignUpParams`.
+**Error / Either flow.**
+- `lib/core/errors/exceptions.dart`: `ServerException({required message})`, `toString() => message`.
+- `lib/core/errors/failures.dart`: `const Failure([message])`, Equatable.
+- `lib/core/errors/guard.dart`: every datasource method body runs inside `guardRemote(() async { ... })`. It rethrows `ServerException` and maps anything else to `ServerException(friendlyErrorMessage(e))`: GoTrue `AuthException.code` (`invalid_credentials`, `user_already_exists`, `otp_expired`, ...), Postgrest codes (23514 → "Some values are invalid", 42501 → permission denied, PGRST116 → "Not found"; 22023/P0002/55000 pass the RPC's own message through), `StorageException`, network errors ("Can't reach the server..."), and `FormatException`/`TypeError` ("Received unexpected data..."). Message strings live in `ErrorMessages`. Use `friendlyErrorMessage(e)` directly in stream listeners.
+- Datasources use a `_uid` getter (throws a "signed out" `ServerException`) instead of `currentUser!`.
+- Repositories catch `on ServerException` → `Left(Failure(e.message))`, then a final catch-all → `Left(Failure(friendlyErrorMessage(e)))` or `ErrorMessages.generic`; success is `Right(value)` (fpdart). Void results are `Unit`. Blocs call `result.fold(...)`.
+- `UseCase<SuccessType, Params>` (`lib/core/usecases/use_case.dart`) has `Future<Either<Failure, SuccessType>> call(Params)`. Use cases are called like functions, e.g. `useCase(NoParams())`. Dashboard add/update take the entity, delete takes the row id (`String`). Other features use `XParams` classes defined in the use case file. `WatchAuthStatusUseCase` is a plain class returning a `Stream<Either<Failure, AuthStatus>>`.
 
-**DI** (`lib/dependency_injection.dart`, global `di = GetIt.instance`). `init()` registers `Supabase.instance.client` as a lazy singleton. To add a use case or feature:
+**DI** (`lib/dependency_injection.dart`, global `di = GetIt.instance`). `init()` validates `Env`, calls `Supabase.initialize` and registers `Supabase.instance.client` as a lazy singleton. `init(client: someClient)` skips both and registers that client instead (used by `test/di_smoke_test.dart` and `test/integration/home_totals_test.dart`; call `di.reset()` between tests). Every use case is registered even when no bloc uses it yet; `test/di_smoke_test.dart` resolves each type, so add new registrations there too. To add a use case or feature:
 1. `registerLazySingleton<XRemoteDataSource>(() => XRemoteDataSourceImpl(supabaseClient: di()))`
 2. `registerLazySingleton<XRepository>(() => XRepositoryImpl(remoteDataSource: di()))`
 3. `registerLazySingleton(() => SomeUseCase(repository: di()))`
@@ -85,7 +87,10 @@ Blocs are registered as factories but created once in the root provider, so each
 - There is no session restore at startup (no `currentSession`, no `onAuthStateChange`). Every launch goes through onboarding and sign-in.
 
 **Supabase.**
-- Dashboard queries and the profile fetch are scoped by `auth.currentUser!.id`, which crashes without a session. Profile `updateProfile` filters on `'${entity.id}'`, so the entity must come from a prior `ProfileLoaded`. `updatePassword` calls `auth.updateUser`.
+- Dashboard and profile queries are scoped by the session uid (`_uid`). Profile updates filter on `id = uid` and return the updated row (`.update().eq('id', uid).select(ProfileModel.columns).single()`), so no refetch is needed. Password changes call `auth.updateUser` (auth `updatePassword` / profile `updatePassword`); `reauthenticate` re-signs in with `signInWithPassword`.
+- Dashboard datasource: `getDashboardData` loads the profile and the three lists with `Future.wait`. Incomes/spendings are ordered by `date` desc, savings by `deadline` asc. Add and update use `.select().single()` and return the saved row. Delete is `.delete().eq('id').eq('user_id').select('id')` and throws "Not found" when nothing matched. `getContributions(savingId)` and `addContribution(...)` (RPC) return contributions / the updated goal.
+- Auth datasource: `signUp` returns `SignUpResult{userId, needsEmailConfirmation}` and treats empty `identities` as a duplicate. Password reset is an OTP flow: `requestPasswordReset` → `verifyRecoveryOtp(email, token)` (`OtpType.recovery`) → `updatePassword`. `authStateChanges()` maps to `AuthStatus`.
+- Profile datasource: `uploadAvatar(bytes, contentType)` (jpeg/png/webp → `avatars/<uid>/avatar.<ext>`, deletes other files in the folder), `removeAvatar`, `avatarPublicUrl(path, version:)` for cache-busting, `deleteAccount` (remove avatar files → `rpc('delete_my_account')` → sign out).
 - Tables (see `supabase/migrations/`; every table has RLS with own-row policies):
   - `profiles`: `id` (= auth uid), `email`, `first_name`, `last_name`, `avatar_path`, `currency` (default `'PKR'`). The row is created by the `on_auth_user_created` trigger from `raw_user_meta_data`; sign-up only calls `auth.signUp(data: {first_name, last_name})`. Clients can select and update only `first_name`, `last_name`, `avatar_path`, `currency`.
   - `incomes`: `id, user_id, type, amount, description` (nullable, not yet used by the app), `date`
@@ -93,11 +98,12 @@ Blocs are registered as factories but created once in the root provider, so each
   - `savings`: `id, user_id, category, description, total_amount, saved_amount, deadline`. Clients cannot change `saved_amount` directly (42501); use the `add_saving_contribution(p_saving_id, p_amount, p_date, p_note)` RPC, which also appends to `saving_contributions` (append-only for clients).
   - `user_id` defaults to `auth.uid()`. Category check constraints use the title-case display strings. RPC `delete_my_account()` deletes the caller; it raises `55000` while the caller still has files under `avatars/<uid>/`, so the app must remove that folder through the Storage API first. Storage bucket `avatars` (public, 2 MB, jpeg/png/webp), path `<uid>/...`.
 - Update and delete filter on both `id` and `user_id`. Inserts let the DB generate `id`, so `SavingEntity.id` is nullable.
-- Columns are snake_case and are mapped by hand in `XModel.fromSupabase`. Insert and update maps are built inline in the datasource; there is no `toJson`.
-- Enums are stored as title-case strings ("Pocket Money", "Electronic Gadget") through extension mappers in the entity files: `x.toSupabase()` and the static `XMapper.fromSupabase(s)`. Savings also has a `label` getter for display, a third string form next to `.name`.
-- `resetPasswordForEmail(email)` is called with no `redirectTo`. There is no deep-link or URL-scheme config on either platform.
+- Columns are snake_case and are mapped by hand. Read with `XModel.fromSupabase(row)`; write with `model.toInsertJson()` / `model.toUpdateJson()`, which never send `id` or `user_id` (the savings `toUpdateJson` also leaves out `saved_amount`). `SavingContributionModel.toRpcParams()` builds the RPC params.
+- Use the helpers in `lib/core/utilities/parse.dart`, never `double.tryParse(row[...])` or `DateTime.parse`: `parseAmount(dynamic)` (num, string or null → `0.0` fallback), `parseDate` / `parseRequiredDate` (local time; date-only strings become local midnight; bad values throw `FormatException`), `toDbTimestamp(dt)` (UTC ISO 8601, for `incomes.date` / `spendings.date`) and `toDbDate(dt)` (`yyyy-MM-dd`, for `savings.deadline` only).
+- Enums are stored as title-case strings ("Pocket Money", "Electronic Gadget") that must match the migrations' check constraints exactly. Each enum has extension mappers in its entity file: `x.label` (display), `x.toSupabase()` and the static `XMapper.fromSupabase(s)`; unknown or null values read as `other`. A unit test covers every value.
+- `resetPasswordForEmail(email)` is called with no `redirectTo` (the recovery email carries a 6-digit code). There is no deep-link or URL-scheme config on either platform.
 
-**Entities.** `lib/core/common/entities/user_entity.dart` defines `UserEntity` (Equatable, all fields nullable). `AuthEntity`, `ProfileEntity` and the dashboard `UserModel` extend it. `DashboardEntity` computes `userName`, `totalIncome`, `totalSpending` and `totalBalance` (income minus spending; savings are excluded).
+**Entities.** `lib/core/common/entities/user_entity.dart` defines `UserEntity` (Equatable, all fields nullable, including `avatarPath` and `currency`) with `fullName`, which joins the non-empty trimmed names and is `''` when both are missing. `AuthEntity`, `ProfileEntity` (adds `updatedAt`) and the dashboard `UserModel` extend it. Dashboard entities (`IncomeEntity` with nullable `description`, `SpendingEntity`, `SavingEntity` with `deadline`, `SavingContributionEntity`) are Equatable with const constructors, `copyWith` and a nullable `id`. `DashboardEntity` computes `userName` (= `user.fullName`), `totalIncome`, `totalSpending`, `totalBalance` (income minus spending; savings are excluded) and `totalSaved`.
 
 ## UI conventions
 
@@ -110,46 +116,41 @@ Blocs are registered as factories but created once in the root provider, so each
   - `RoundedGradientButton(title, onPressed)`
   - `CustomTextField`: a `FormField` that must sit inside a `Form` with a `GlobalKey<FormState>`.
 - Other widgets: auth uses its own `RoundedTextField`. The dashboard has `GradientCard` and `GradientSegmentedControl`. `DarkBackgroundGradient` is unused.
-- Validators live in `lib/core/utilities/validators.dart` (`validateName/Email/Password/ConfirmPassword`, each returning `String?`). There is no amount validator.
+- Validators live in `lib/core/utilities/validators.dart` (static, each returning `String?`): `validateName` (any script, 2-100 chars), `validateEmail` (`+` aliases, long TLDs), `validatePassword` (8-72 chars, never trimmed), `validateConfirmPassword`, `validateAmount` (> 0, at most 2 decimals, below 1e12), `validateDescription` (1-120 chars) and `validateSavedAmount(saved, total)`. Never `.trim()` a password.
 - Assets: SVGs in `assets/icons/` (loaded with `SvgPicture.asset`) and PNGs in `assets/images/`. Paths are hardcoded literals; `AppAssets` is an empty stub.
 - Amounts are interpolated doubles with no NumberFormat, and the prefix varies (`Rs. `, `Rs.`, `+`/`-`).
 
 ## Known gaps / gotchas
 
-**Data layer**
-- The client still reads and writes `savings.duration`, but the column is now `deadline` (rename planned for Phase 1 in `docs/PLAN.md`), so savings fetch/add fail against the new schema until then.
-- `IncomeModel.fromSupabase` and `SpendingModel.fromSupabase` assign the raw DB string to the enum field. It compiles (the value is dynamic) but throws a TypeError as soon as a row exists. Use the `*Mapper.fromSupabase` statics instead.
-- `SavingModel.fromSupabase` matches on `e.name` ("electronicGadget"), but `addSaving` writes `toSupabase()` ("Electronic Gadget"). Every category therefore reads back as `other`.
-- `addIncome`, `addSpending` and all `update*` calls send raw enums and `DateTime`s. Only `addSaving` converts them.
-- `double.tryParse(row['amount'])` throws if Postgres returns a `num`.
-- The dashboard datasource has no try/catch. Postgrest and type errors escape the `Either`, and the bloc stays in `DashboardLoading`.
-- Update and Delete for incomes, spendings and savings have use cases, repository methods and events, but no DI registration and no `on<>` handler. Dispatching one throws a StateError in debug (an assert in `Bloc.add`) and is silently dropped in release. No UI dispatches them.
+**Data layer (wired but not used by the UI yet)**
+- Update, Delete and contribution use cases are registered in DI, but `DashboardBloc` has no `on<>` handler for the Update/Delete events and no contribution events exist. Dispatching an unhandled event throws a StateError in debug (an assert in `Bloc.add`) and is silently dropped in release. No UI dispatches them. The Delete events still carry the entity; handlers should call the use case with `event.entity.id!`.
+- The dashboard Add handlers drop the saved entity the use case returns and emit `DashboardSuccess<String>` messages.
+- Auth (`VerifyRecoveryOtpUseCase`, `SetNewPasswordUseCase`, `ReauthenticateUseCase`, `WatchAuthStatusUseCase`) and profile (`UpdateCurrencyUseCase`, `UploadAvatarUseCase`, `RemoveAvatarUseCase`, `DeleteAccountUseCase`) use cases are registered but have no bloc events yet.
 - The only dashboard events dispatched from the UI are `FetchDashboardDataRequested` (Home `initState`) and `AddSavingRequested` (Savings). Nothing dispatches Fetch/Add Incomes, Fetch/Add Spendings or `FetchSavingsRequested`.
 
 **Dashboard UI**
 - HomeScreen's builder checks the raw `state is DashboardSuccess` and calls `state.entity.user` dynamically. A String or List payload from another tab throws NoSuchMethodError. The listener ignores Failure, so the loading dialog stays open. `firstName![0]` crashes on a null or empty name. Home shows the name from DashboardBloc, so it goes stale after a profile edit.
 - Savings: the list is always empty because nothing fetches it. The loading and success texts are copy-pasted ("Updating Profile", "Profile updated Successfully"), and every savings success would pop a dialog. After an add, the builder gets `DashboardSuccess<String>`, which empties the list. The total amount is hardcoded.
-- `SavingsBottomSheet`: the Deadline field has no validator and is only set in `onDateTimeChanged`. Tapping Done without scrolling the picker leads to `DateTime.parse('')` → FormatException. A non-numeric amount also throws. The Description field uses `validateName`, so it rejects digits.
-- `SavingsCard` references `assets/icons/{vehicle,property,education,gadget,other}.svg`, and none of these files exist. It divides `saved/total` without guarding against zero, and shows the raw `DateTime.toString()`.
+- `SavingsBottomSheet`: the Deadline field has no validator and is only set in `onDateTimeChanged`. Tapping Done without scrolling the picker leads to `DateTime.parse('')` → FormatException. A non-numeric amount also throws. The Description field uses `validateName` (should be `validateDescription`, amounts `validateAmount` / `validateSavedAmount`), so it rejects digits. `TransactionsBottomSheet` also uses `validateName` for its title.
+- `SavingsCard` still names its date parameter `duration` (callers pass `saving.deadline`). It references `assets/icons/{vehicle,property,education,gadget,other}.svg`, and none of these files exist. It divides `saved/total` without guarding against zero, and shows the raw `DateTime.toString()`.
 - MainTransactions, Statistics, the charts and the Home income carousel all use hardcoded data and do not touch DashboardBloc. `TransactionsBottomSheet` is a stub: chips do nothing, controllers are not attached, and Save dispatches nothing. Its income categories also leave out `pocketMoney`.
 
 **Auth**
 - `AuthPasswordReset` has no `screenType`, so `listenWhen` filters it out. The loading dialog stays up and the success message is never shown.
-- In signIn and signUp, the inner `throw ServerException(...)` sits inside the same try, so the outer catch re-wraps it ("Failed to Sign In: Instance of 'ServerException'"). Other errors show raw text such as `AuthException(...)`.
-- The sign-up success dialog shows the raw user UUID.
-- Passwords are `.trim()`-ed. The social login row is UI only. The splash screen uses `context` after an `await` without checking `mounted`.
+- `Authenticated.user` is a `String` message ("Signed in: <email>"), not the user. There is no session restore yet even though `WatchAuthStatusUseCase` exists.
+- There is no OTP entry or new-password screen; the reset screen only calls `requestPasswordReset`.
+- The social login row is UI only. The splash screen uses `context` after an `await` without checking `mounted`.
 
 **Profile**
 - Editing a second time does nothing: submit requires `ProfileLoaded`, but the state after an update is `ProfileUpdated`. If EditProfile is reopened in that state, its fields are empty and the avatar shows "null".
 - ProfileScreen has no `buildWhen`, so it goes blank or shows a spinner on states from other profile screens.
 - `CustomTextField` and `RoundedTextField` only see typed text (`onChanged: didChange`, no `initialValue`). Prefilled controllers fail validation until the user edits them.
-- ChangePassword: the show/hide toggle has no `setState`, and passwords are visible by default.
+- ChangePassword: the show/hide toggle has no `setState`, and passwords are visible by default. It still calls `.trim()` on the password (both when sending and in `validateConfirmPassword`), which contradicts the no-trim rule.
+- `profile_screen.dart` (`entity.firstName![0]`) and `edit_profile_screen.dart` (`entity.firstName?[0]`) throw for a missing or empty first name.
 - After sign-out, `showSuccess` runs with the context of the screen that was just removed and pops twice.
 - The Settings tile and camera button are stubs. TextEditingControllers are never disposed.
 
-**Validators and platform**
-- The email regex rejects TLDs longer than 4 characters and `+` aliases. The name regex accepts ASCII letters only.
+**Platform**
 - Android release builds are signed with the debug key.
-- `resetPasswordForEmail` is still the link flow; the backend now sends a 6-digit OTP (no OTP entry screen exists yet).
 - `core-splashscreen` backs the v31 `LaunchTheme` (`Theme.SplashScreen`), but MainActivity never calls `installSplashScreen()`.
 - Neither platform locks orientation: Android has no `screenOrientation`, and iOS/iPad allow landscape. The UI is designed for portrait only.

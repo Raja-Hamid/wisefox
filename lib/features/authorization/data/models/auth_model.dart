@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:wisefox/features/authorization/domain/entities/auth_entity.dart';
 
 class AuthModel extends AuthEntity {
@@ -15,6 +16,23 @@ class AuthModel extends AuthEntity {
       firstName: json['first_name'] ?? '',
       lastName: json['last_name'] ?? '',
       email: json['email'] ?? '',
+    );
+  }
+
+  /// Builds the model from a GoTrue [User]. Names come from the sign-up
+  /// metadata (`first_name`, `last_name`); missing values become ''.
+  factory AuthModel.fromUser(User user) {
+    final metadata = user.userMetadata ?? const <String, dynamic>{};
+    String read(String key) {
+      final value = metadata[key];
+      return value is String ? value : '';
+    }
+
+    return AuthModel(
+      id: user.id,
+      firstName: read('first_name'),
+      lastName: read('last_name'),
+      email: user.email ?? '',
     );
   }
 

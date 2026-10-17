@@ -5,7 +5,6 @@ import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/common/widgets/background_gradient.dart';
 import 'package:wisefox/features/onboarding/presentation/screens/onboarding_screens.dart';
 
-
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -39,7 +38,7 @@ class _SplashScreenState extends State<SplashScreen> {
             Text(
               'WiseFox',
               style: TextStyle(
-                color:AppColors.offWhite,
+                color: AppColors.offWhite,
                 fontSize: 50,
                 fontWeight: FontWeight.bold,
               ),

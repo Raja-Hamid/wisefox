@@ -1,7 +1,7 @@
 # Tests tagged 'integration' hit the local Supabase stack and are skipped by a
 # plain `flutter test`. Run them with:
-#   flutter test -t integration --run-skipped --dart-define-from-file=env/local.ios.json
+#   flutter test -t integration --run-skipped -j 1 --dart-define-from-file=env/local.ios.json
 tags:
   integration:
-    skip: "Live Supabase test. Run with: flutter test -t integration --run-skipped --dart-define-from-file=env/local.ios.json"
+    skip: "Live Supabase test. Run with: flutter test -t integration --run-skipped -j 1 --dart-define-from-file=env/local.ios.json"
     timeout: 1m

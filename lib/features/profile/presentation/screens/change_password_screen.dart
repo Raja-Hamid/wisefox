@@ -161,7 +161,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                         (value) =>
                                             Validators.validateConfirmPassword(
                                               value,
-                                              _passwordController.text.trim(),
+                                              _passwordController.text,
                                             ),
                                   ),
                                   SizedBox(height: 30.h),
@@ -173,8 +173,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                           UpdatePasswordRequested(
                                             entity: ProfileEntity(
                                               password:
-                                                  _passwordController.text
-                                                      .trim(),
+                                                  _passwordController.text,
                                             ),
                                           ),
                                         );

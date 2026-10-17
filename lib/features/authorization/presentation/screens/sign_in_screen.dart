@@ -140,7 +140,7 @@ class _SignInScreenState extends State<SignInScreen> {
                               context.read<AuthBloc>().add(
                                 SignInRequested(
                                   entity: signInEntity,
-                                  password: _passwordController.text.trim(),
+                                  password: _passwordController.text,
                                 ),
                               );
                             }

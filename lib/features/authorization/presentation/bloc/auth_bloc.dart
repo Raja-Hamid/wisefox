@@ -1,19 +1,19 @@
 import 'auth_event.dart';
 import 'auth_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:wisefox/features/authorization/domain/usecases/reset_password_use_case.dart';
+import 'package:wisefox/features/authorization/domain/usecases/request_password_reset_use_case.dart';
 import 'package:wisefox/features/authorization/domain/usecases/sign_in_use_case.dart';
 import 'package:wisefox/features/authorization/domain/usecases/sign_up_use_case.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final SignUpUseCase signUpUseCase;
   final SignInUseCase signInUseCase;
-  final ResetPasswordUseCase resetPasswordUseCase;
+  final RequestPasswordResetUseCase requestPasswordResetUseCase;
 
   AuthBloc({
     required this.signUpUseCase,
     required this.signInUseCase,
-    required this.resetPasswordUseCase,
+    required this.requestPasswordResetUseCase,
   }) : super(AuthInitial()) {
     on<SignUpRequested>(_onSignUpRequested);
     on<SignInRequested>(_onSignInRequested);
@@ -32,9 +32,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       (failure) => emit(
         AuthFailure(error: failure.message, screenType: AuthScreenType.signUp),
       ),
-      (user) => emit(
+      (result) => emit(
         Authenticated(
-          user: 'Account created Successfully:\n$user',
+          user:
+              result.needsEmailConfirmation
+                  ? 'Account created. Check your email to confirm it.'
+                  : 'Account created',
           screenType: AuthScreenType.signUp,
         ),
       ),
@@ -55,7 +58,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       ),
       (user) => emit(
         Authenticated(
-          user: "Signed in: $user",
+          user: 'Signed in: ${user.email}',
           screenType: AuthScreenType.signIn,
         ),
       ),
@@ -67,7 +70,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(AuthLoading(screenType: AuthScreenType.resetPassword));
-    final result = await resetPasswordUseCase(event.entity);
+    final email = event.entity.email ?? '';
+    final result = await requestPasswordResetUseCase(
+      RequestPasswordResetParams(email: email),
+    );
     result.fold(
       (failure) => emit(
         AuthFailure(
@@ -75,7 +81,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           screenType: AuthScreenType.resetPassword,
         ),
       ),
-      (email) => emit(AuthPasswordReset(email: 'Reset link sent to : $email')),
+      (_) => emit(AuthPasswordReset(email: 'Reset code sent to $email')),
     );
   }
 }

@@ -142,9 +142,9 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
           screenType: DashboardScreenType.mainTransactions,
         ),
       ),
-      (spendings) => emit(
+      (_) => emit(
         DashboardSuccess(
-          entity: spendings,
+          entity: 'Income Added Successfully',
           screenType: DashboardScreenType.mainTransactions,
         ),
       ),
@@ -164,9 +164,9 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
           screenType: DashboardScreenType.savings,
         ),
       ),
-      (spendings) => emit(
+      (_) => emit(
         DashboardSuccess(
-          entity: spendings,
+          entity: 'Saving Added Successfully',
           screenType: DashboardScreenType.savings,
         ),
       ),
@@ -186,9 +186,9 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
           screenType: DashboardScreenType.mainTransactions,
         ),
       ),
-      (spendings) => emit(
+      (_) => emit(
         DashboardSuccess(
-          entity: spendings,
+          entity: 'Spending Added Successfully',
           screenType: DashboardScreenType.mainTransactions,
         ),
       ),

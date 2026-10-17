@@ -52,7 +52,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     Emitter<ProfileState> emit,
   ) async {
     emit(ProfileLoading(screenType: ProfileScreenType.changePassword));
-    final result = await updatePasswordUseCase(event.entity);
+    final result = await updatePasswordUseCase(
+      UpdatePasswordParams(password: event.entity.password ?? ''),
+    );
     result.fold(
       (failure) => emit(
         ProfileFailure(
@@ -74,33 +76,26 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     Emitter<ProfileState> emit,
   ) async {
     emit(ProfileLoading(screenType: ProfileScreenType.editProfile));
-    final result = await updateProfileUseCase(event.entity);
-
-    await result.fold(
-      (failure) async => emit(
+    final result = await updateProfileUseCase(
+      UpdateProfileParams(
+        firstName: event.entity.firstName ?? '',
+        lastName: event.entity.lastName ?? '',
+      ),
+    );
+    result.fold(
+      (failure) => emit(
         ProfileFailure(
           error: failure.message,
           screenType: ProfileScreenType.editProfile,
         ),
       ),
-      (_) async {
-        final refreshed = await fetchProfileDataUseCase(NoParams());
-        refreshed.fold(
-          (failure) => emit(
-            ProfileFailure(
-              error: failure.message,
-              screenType: ProfileScreenType.editProfile,
-            ),
-          ),
-          (success) => emit(
-            ProfileUpdated(
-              message: 'Profile updated successfully',
-              entity: success,
-              screenType: ProfileScreenType.editProfile,
-            ),
-          ),
-        );
-      },
+      (success) => emit(
+        ProfileUpdated(
+          message: 'Profile updated successfully',
+          entity: success,
+          screenType: ProfileScreenType.editProfile,
+        ),
+      ),
     );
   }
 
