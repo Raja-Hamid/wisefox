@@ -37,7 +37,11 @@ class DashboardRemoteDataSourceImpl extends DashboardRemoteDataSource {
     final userID = supabaseClient.auth.currentUser!.id;
 
     final userData =
-        await supabaseClient.from('users').select().eq('id', userID).single();
+        await supabaseClient
+            .from('profiles')
+            .select()
+            .eq('id', userID)
+            .single();
 
     final incomeData = await supabaseClient
         .from('incomes')

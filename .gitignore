@@ -44,4 +44,6 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 /android/app/google-services.json
-lib/core/secrets/app_secrets.dart
+# Local environment values (see env/example.json)
+env/*.json
+!env/example.json

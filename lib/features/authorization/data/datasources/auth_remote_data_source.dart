@@ -42,17 +42,7 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
       if (user == null) {
         throw ServerException(message: 'User is null');
       }
-      final insertResponse =
-          await supabaseClient.from('users').insert({
-            'id': user.id,
-            'email': model.email,
-            'first_name': model.firstName,
-            'last_name': model.lastName,
-          }).select();
-
-      if (insertResponse.isEmpty) {
-        throw ServerException(message: 'Failed to insert user data');
-      }
+      // The profiles row is created by the handle_new_user() trigger.
       return user.id;
     } catch (e) {
       throw ServerException(message: 'Failed to Sign Up: $e');

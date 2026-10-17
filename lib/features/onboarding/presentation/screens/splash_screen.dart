@@ -19,6 +19,7 @@ class _SplashScreenState extends State<SplashScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await Future.delayed(Duration(milliseconds: 700));
+      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(builder: (context) => OnboardingScreens()),

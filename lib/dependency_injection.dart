@@ -1,6 +1,6 @@
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:wisefox/core/secrets/app_secrets.dart';
+import 'package:wisefox/core/config/env.dart';
 import 'package:wisefox/features/authorization/data/datasources/auth_remote_data_source.dart';
 import 'package:wisefox/features/authorization/data/repositories/auth_repository_impl.dart';
 import 'package:wisefox/features/authorization/domain/repositories/auth_repository.dart';
@@ -31,10 +31,8 @@ import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 final di = GetIt.instance;
 
 Future<void> init() async {
-  await Supabase.initialize(
-    url: AppSecrets.supabaseUrl,
-    anonKey: AppSecrets.supabaseAnonKey,
-  );
+  Env.validate();
+  await Supabase.initialize(url: Env.supabaseUrl, anonKey: Env.supabaseAnonKey);
 
   // AUTH INJECTIONS
   di.registerLazySingleton(() => Supabase.instance.client);

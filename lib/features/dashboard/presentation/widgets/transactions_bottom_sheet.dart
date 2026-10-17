@@ -19,10 +19,6 @@ class TransactionsBottomSheet extends StatefulWidget {
 
 class _TransactionsBottomSheetState extends State<TransactionsBottomSheet> {
   final _formKey = GlobalKey<FormState>();
-  final TextEditingController _amountController = TextEditingController();
-  final TextEditingController _descriptionController = TextEditingController();
-
-  String? _selectedCategory;
 
   final incomeCategories = ["Salary", "Business", "Freelance", "Other"];
   final spendingCategories = [

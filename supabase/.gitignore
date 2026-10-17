@@ -1,0 +1,11 @@
+# Supabase
+.branches
+.temp
+
+# Provider secrets (see .env.example)
+.env
+
+# dotenvx
+.env.keys
+.env.local
+.env.*.local
