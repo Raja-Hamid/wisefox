@@ -2,15 +2,20 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wisefox/core/config/features.dart';
+import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/features/authorization/domain/entities/sign_up_result.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/session_bloc.dart';
 import 'package:wisefox/features/authorization/presentation/screens/reset_password_screen.dart';
 import 'package:wisefox/features/authorization/presentation/screens/sign_in_screen.dart';
 import 'package:wisefox/features/authorization/presentation/screens/sign_up_screen.dart';
+import 'package:wisefox/features/authorization/presentation/screens/verify_reset_code_screen.dart';
+import 'package:wisefox/features/authorization/presentation/widgets/rounded_text_field.dart';
 
 import '../../../../helpers/pump_app.dart';
 
@@ -43,13 +48,48 @@ void main() {
 
   tearDown(() => authStates.close());
 
-  Future<void> pump(WidgetTester tester, Widget screen) => tester.pumpApp(
-    screen,
-    blocs: [
-      BlocProvider<AuthBloc>.value(value: auth),
-      BlocProvider<SessionBloc>.value(value: session),
-    ],
-  );
+  /// Pumps [screen] on a phone-sized (393x873) surface.
+  Future<void> pump(WidgetTester tester, Widget screen) {
+    tester.view.physicalSize = const Size(1179, 2619);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    return tester.pumpApp(
+      screen,
+      blocs: [
+        BlocProvider<AuthBloc>.value(value: auth),
+        BlocProvider<SessionBloc>.value(value: session),
+      ],
+    );
+  }
+
+  /// Scrolls the form until [finder] is built and visible, then taps it.
+  Future<void> tapInForm(WidgetTester tester, Finder finder) async {
+    await tester.scrollUntilVisible(
+      finder,
+      100,
+      scrollable:
+          find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+    );
+    await tester.tap(finder);
+  }
+
+  /// Pumps a base page and pushes [screen] on top of it, so a stray pop
+  /// would show up as the screen disappearing.
+  Future<NavigatorState> pumpOnTop(WidgetTester tester, Widget screen) async {
+    await pump(
+      tester,
+      const CupertinoPageScaffold(child: Center(child: Text('Base'))),
+    );
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(CupertinoPageRoute<void>(builder: (_) => screen));
+    await tester.pumpAndSettle();
+    return navigator;
+  }
 
   Future<void> emit(WidgetTester tester, AuthState state) async {
     authStates.add(state);
@@ -68,12 +108,37 @@ void main() {
     signUpResult: signUpResult,
   );
 
-  group('ResetPasswordScreen', () {
-    testWidgets('sends the code, then submits code and new password; success '
-        'ends recovery instead of navigating', (tester) async {
-      await pump(tester, const ResetPasswordScreen());
+  CupertinoTextField textFieldOf(WidgetTester tester, String hint) =>
+      tester.widget<CupertinoTextField>(
+        find.byWidgetPredicate(
+          (w) => w is CupertinoTextField && w.placeholder == hint,
+        ),
+      );
 
-      await tester.enterText(find.byType(CupertinoTextField), 'a@b.co');
+  RoundedTextField roundedOf(WidgetTester tester, String hint) =>
+      tester.widget<RoundedTextField>(
+        find.byWidgetPredicate(
+          (w) => w is RoundedTextField && w.hintText == hint,
+        ),
+      );
+
+  Finder fieldWithHint(String hint) => find.byWidgetPredicate(
+    (w) => w is CupertinoTextField && w.placeholder == hint,
+  );
+
+  /// Drains toasts and other short timers so none outlive the test.
+  Future<void> settleToasts(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  }
+
+  group('ResetPasswordScreen', () {
+    testWidgets('sends the code, then opens the code step for that email', (
+      tester,
+    ) async {
+      await pumpOnTop(tester, const ResetPasswordScreen());
+
+      await tester.enterText(find.byType(CupertinoTextField), ' a@b.co ');
       await tester.tap(find.text('Send Code'));
       await tester.pump();
       verify(
@@ -84,6 +149,7 @@ void main() {
         tester,
         const AuthState(pending: AuthOperation.requestPasswordReset),
       );
+      expect(find.text('Sending Code'), findsOneWidget);
       await emit(
         tester,
         result(
@@ -93,63 +159,53 @@ void main() {
           'We sent a 6-digit code to a@b.co',
         ),
       );
-      expect(find.text('We sent a 6-digit code to a@b.co'), findsOneWidget);
-      await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      final fields = find.byType(CupertinoTextField);
-      expect(fields, findsNWidgets(3));
-      await tester.enterText(fields.at(0), '123456');
-      await tester.enterText(fields.at(1), 'newsecret1');
-      await tester.enterText(fields.at(2), 'newsecret1');
-      await tester.tap(find.text('Reset Password').last);
-      await tester.pump();
-      verify(
-        () => auth.add(
-          const RecoveryCodeSubmitted(
-            email: 'a@b.co',
-            code: '123456',
-            newPassword: 'newsecret1',
-          ),
-        ),
-      ).called(1);
+      expect(DialogHelpers.isLoadingShown, isFalse);
+      expect(find.byType(VerifyResetCodeScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<VerifyResetCodeScreen>(find.byType(VerifyResetCodeScreen))
+            .email,
+        'a@b.co',
+      );
+      expect(find.textContaining('a@b.co'), findsOneWidget);
+    });
 
-      await emit(tester, const AuthState(pending: AuthOperation.resetPassword));
+    testWidgets('an invalid email is not sent', (tester) async {
+      await pump(tester, const ResetPasswordScreen());
+      await tester.enterText(find.byType(CupertinoTextField), 'nope');
+      await tester.tap(find.text('Send Code'));
+      await tester.pump();
+      expect(find.text('Please enter a valid email address'), findsOneWidget);
+      verifyNever(() => auth.add(any()));
+    });
+
+    testWidgets('a failed send shows the error and stays on the email step', (
+      tester,
+    ) async {
+      await pumpOnTop(tester, const ResetPasswordScreen());
+      await tester.enterText(find.byType(CupertinoTextField), 'a@b.co');
+      await tester.tap(find.text('Send Code'));
       await emit(
         tester,
         result(
-          2,
-          AuthOperation.resetPassword,
-          AuthActionKind.success,
-          'Your password was updated',
+          1,
+          AuthOperation.requestPasswordReset,
+          AuthActionKind.failure,
+          'Too many requests',
         ),
       );
-      verify(() => session.add(const RecoveryFinished())).called(1);
-      // Still on the screen: the gate, not the screen, navigates.
+      expect(find.text('Too many requests'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VerifyResetCodeScreen), findsNothing);
       expect(find.byType(ResetPasswordScreen), findsOneWidget);
+      expect(find.text('Base'), findsNothing);
     });
 
-    /// Pumps a base page and pushes [ResetPasswordScreen] on top of it, so
-    /// a stray pop would show up as the screen disappearing.
-    Future<NavigatorState> pumpOnTop(WidgetTester tester) async {
-      await pump(
-        tester,
-        const CupertinoPageScaffold(child: Center(child: Text('Base'))),
-      );
-      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-      navigator.push(
-        CupertinoPageRoute<void>(builder: (_) => const ResetPasswordScreen()),
-      );
-      await tester.pumpAndSettle();
-      return navigator;
-    }
-
-    testWidgets('a failed reset shows the error and keeps the code step', (
-      tester,
-    ) async {
-      await pumpOnTop(tester);
-      await tester.enterText(find.byType(CupertinoTextField), 'a@b.co');
-      await tester.tap(find.text('Send Code'));
+    testWidgets('ignores reset results it did not ask for', (tester) async {
+      await pump(tester, const ResetPasswordScreen());
       await emit(
         tester,
         result(
@@ -159,13 +215,139 @@ void main() {
           'Sent',
         ),
       );
-      await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
+      expect(find.byType(VerifyResetCodeScreen), findsNothing);
+      expect(find.byType(CupertinoAlertDialog), findsNothing);
+    });
 
+    testWidgets('leaving the screen abandons recovery, never finishes it', (
+      tester,
+    ) async {
+      final navigator = await pumpOnTop(tester, const ResetPasswordScreen());
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Base'), findsOneWidget);
+      verify(() => session.add(const RecoveryAbandoned())).called(1);
+      verifyNever(() => session.add(const RecoveryFinished()));
+    });
+
+    testWidgets('the Back button returns to the previous screen', (
+      tester,
+    ) async {
+      await pumpOnTop(tester, const ResetPasswordScreen());
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Base'), findsOneWidget);
+      verify(() => session.add(const RecoveryAbandoned())).called(1);
+    });
+  });
+
+  group('VerifyResetCodeScreen', () {
+    const email = 'a@b.co';
+
+    Future<void> fillAndSubmit(
+      WidgetTester tester, {
+      String code = '123456',
+      String password = 'newsecret1',
+      String? confirm,
+    }) async {
+      await tester.enterText(fieldWithHint('Code'), code);
+      await tester.enterText(fieldWithHint('New Password'), password);
+      await tester.enterText(
+        fieldWithHint('Confirm Password'),
+        confirm ?? password,
+      );
+      await tapInForm(tester, find.text('Reset Password'));
+      await tester.pump();
+    }
+
+    testWidgets('the code field takes 6 digits only, with the one-time-code '
+        'hint and a number keyboard', (tester) async {
+      await pump(tester, const VerifyResetCodeScreen(email: email));
+      await tester.enterText(fieldWithHint('Code'), '12a3-45 678');
+      await tester.pump();
+      final field = textFieldOf(tester, 'Code');
+      expect(field.controller!.text, '123456');
+      expect(field.keyboardType, TextInputType.number);
+      expect(field.autofillHints, contains(AutofillHints.oneTimeCode));
+      expect(
+        roundedOf(tester, 'Code').inputFormatters,
+        contains(isA<FilteringTextInputFormatter>()),
+      );
+      await settleToasts(tester);
+    });
+
+    testWidgets('new password fields are obscured, with autofill hints and '
+        'a working toggle', (tester) async {
+      await pump(tester, const VerifyResetCodeScreen(email: email));
+      for (final hint in ['New Password', 'Confirm Password']) {
+        final field = textFieldOf(tester, hint);
+        expect(field.obscureText, isTrue, reason: hint);
+        expect(field.autofillHints, contains(AutofillHints.newPassword));
+      }
+      await tester.tap(find.byKey(const ValueKey('obscure-toggle')).first);
+      await tester.pump();
+      expect(textFieldOf(tester, 'New Password').obscureText, isFalse);
+      expect(textFieldOf(tester, 'Confirm Password').obscureText, isTrue);
+    });
+
+    testWidgets('submits code and new password; success ends recovery '
+        'instead of navigating', (tester) async {
+      await pumpOnTop(tester, const VerifyResetCodeScreen(email: email));
+      await fillAndSubmit(tester);
+      verify(
+        () => auth.add(
+          const RecoveryCodeSubmitted(
+            email: email,
+            code: '123456',
+            newPassword: 'newsecret1',
+          ),
+        ),
+      ).called(1);
+
+      await emit(tester, const AuthState(pending: AuthOperation.resetPassword));
+      expect(find.text('Resetting Password'), findsOneWidget);
       await emit(
         tester,
         result(
-          2,
+          1,
+          AuthOperation.resetPassword,
+          AuthActionKind.success,
+          'Your password was updated',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(DialogHelpers.isLoadingShown, isFalse);
+      verify(() => session.add(const RecoveryFinished())).called(1);
+      // Still on the screen: the gate, not the screen, navigates.
+      expect(find.byType(VerifyResetCodeScreen), findsOneWidget);
+    });
+
+    testWidgets('a short code or mismatched passwords are not sent', (
+      tester,
+    ) async {
+      await pump(tester, const VerifyResetCodeScreen(email: email));
+      await fillAndSubmit(tester, code: '123', confirm: 'different1');
+      expect(find.text('The code has 6 digits'), findsOneWidget);
+      expect(find.text('Passwords do not match'), findsOneWidget);
+      verifyNever(() => auth.add(any()));
+
+      await tester.enterText(fieldWithHint('Code'), '');
+      await tapInForm(tester, find.text('Reset Password'));
+      await tester.pump();
+      expect(find.text('Enter the code from the email'), findsOneWidget);
+      verifyNever(() => auth.add(any()));
+    });
+
+    testWidgets('a failed reset shows the error and keeps the form', (
+      tester,
+    ) async {
+      await pumpOnTop(tester, const VerifyResetCodeScreen(email: email));
+      await fillAndSubmit(tester);
+      await emit(
+        tester,
+        result(
+          1,
           AuthOperation.resetPassword,
           AuthActionKind.failure,
           'Choose a different password',
@@ -176,46 +358,213 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(ResetPasswordScreen), findsOneWidget);
+      expect(find.byType(VerifyResetCodeScreen), findsOneWidget);
       expect(find.text('Base'), findsNothing);
-      expect(find.byType(CupertinoTextField), findsNWidgets(3));
+      expect(textFieldOf(tester, 'Code').controller!.text, '123456');
       verifyNever(() => session.add(const RecoveryFinished()));
       verifyNever(() => session.add(const RecoveryAbandoned()));
     });
 
-    testWidgets('leaving the screen abandons recovery, never finishes it', (
+    testWidgets('resend is disabled during the cooldown, then resends', (
       tester,
     ) async {
-      final navigator = await pumpOnTop(tester);
+      await pump(tester, const VerifyResetCodeScreen(email: email));
+      expect(find.text('Resend code in 0:30'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('resend-code')));
+      await tester.pump();
+      verifyNever(() => auth.add(any()));
+
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('Resend code in 0:20'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 20));
+      expect(find.text('Resend code'), findsOneWidget);
+
+      await tester.enterText(fieldWithHint('Code'), '111111');
+      await tapInForm(tester, find.text('Resend code'));
+      await tester.pump();
+      verify(
+        () => auth.add(const PasswordResetRequested(email: email)),
+      ).called(1);
+
+      await emit(
+        tester,
+        const AuthState(pending: AuthOperation.requestPasswordReset),
+      );
+      expect(find.text('Sending Code'), findsOneWidget);
+      await emit(
+        tester,
+        result(
+          1,
+          AuthOperation.requestPasswordReset,
+          AuthActionKind.success,
+          'We sent a 6-digit code to $email',
+        ),
+      );
+      expect(DialogHelpers.isLoadingShown, isFalse);
+      expect(find.text('We sent a 6-digit code to $email'), findsOneWidget);
+      // The old code is cleared and the cooldown starts again.
+      expect(textFieldOf(tester, 'Code').controller!.text, isEmpty);
+      expect(find.textContaining('Resend code in'), findsOneWidget);
+      await settleToasts(tester);
+      await tester.pump(const Duration(seconds: 30));
+    });
+
+    testWidgets('a failed resend shows the error and allows another try', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const VerifyResetCodeScreen(
+          email: email,
+          resendCooldown: Duration.zero,
+        ),
+      );
+      await tapInForm(tester, find.text('Resend code'));
+      await tester.pump();
+      await emit(
+        tester,
+        result(
+          1,
+          AuthOperation.requestPasswordReset,
+          AuthActionKind.failure,
+          'Too many requests',
+        ),
+      );
+      expect(find.text('Too many requests'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Resend code'), findsOneWidget);
+      verifyNever(() => session.add(const RecoveryFinished()));
+    });
+
+    testWidgets('ignores code requests it did not send', (tester) async {
+      await pump(tester, const VerifyResetCodeScreen(email: email));
+      await emit(
+        tester,
+        const AuthState(pending: AuthOperation.requestPasswordReset),
+      );
+      expect(find.text('Sending Code'), findsNothing);
+      await emit(
+        tester,
+        result(
+          1,
+          AuthOperation.requestPasswordReset,
+          AuthActionKind.failure,
+          'Nope',
+        ),
+      );
+      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      await tester.pump(const Duration(seconds: 30));
+    });
+
+    testWidgets('leaving before success abandons recovery', (tester) async {
+      final navigator = await pumpOnTop(
+        tester,
+        const VerifyResetCodeScreen(email: email),
+      );
       navigator.pop();
       await tester.pumpAndSettle();
       expect(find.text('Base'), findsOneWidget);
       verify(() => session.add(const RecoveryAbandoned())).called(1);
       verifyNever(() => session.add(const RecoveryFinished()));
     });
+
+    testWidgets('the Back button leaves and abandons recovery', (tester) async {
+      await pumpOnTop(tester, const VerifyResetCodeScreen(email: email));
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Base'), findsOneWidget);
+      verify(() => session.add(const RecoveryAbandoned())).called(1);
+      verifyNever(() => session.add(const RecoveryFinished()));
+    });
+
+    testWidgets('a filled code field keeps its accessible name', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, const VerifyResetCodeScreen(email: email));
+      await tester.enterText(fieldWithHint('Code'), '123456');
+      await tester.pump();
+      expect(find.bySemanticsLabel(RegExp('^Code')), findsOneWidget);
+      handle.dispose();
+      await tester.pump(const Duration(seconds: 30));
+    });
+
+    testWidgets('leaving after success finishes recovery first', (
+      tester,
+    ) async {
+      final navigator = await pumpOnTop(
+        tester,
+        const VerifyResetCodeScreen(email: email),
+      );
+      await fillAndSubmit(tester);
+      await emit(
+        tester,
+        result(1, AuthOperation.resetPassword, AuthActionKind.success, 'Ok'),
+      );
+      navigator.pop();
+      await tester.pumpAndSettle();
+      verifyInOrder([
+        () => session.add(const RecoveryFinished()),
+        () => session.add(const RecoveryAbandoned()),
+      ]);
+    });
   });
 
   group('SignUpScreen', () {
-    testWidgets('needsEmailConfirmation shows "Check your inbox"', (
-      tester,
-    ) async {
-      await pump(tester, const SignUpScreen());
+    testWidgets('needsEmailConfirmation shows "Check your inbox" with the '
+        'email, never the user id', (tester) async {
+      await pumpOnTop(tester, const SignUpScreen());
+      await tester.enterText(fieldWithHint('First Name'), 'Ada');
+      await tester.enterText(fieldWithHint('Last Name'), 'Lovelace');
+      await tester.enterText(fieldWithHint('Email'), 'ada@b.co');
+      await tester.enterText(fieldWithHint('Password'), 'password123');
+      await tester.enterText(fieldWithHint('Confirm Password'), 'password123');
+      await tester.scrollUntilVisible(
+        find.text('Sign Up'),
+        100,
+        scrollable:
+            find
+                .descendant(
+                  of: find.byType(ListView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+      );
+      await tester.tap(find.text('Sign Up'));
+      await tester.pump();
+      verify(() => auth.add(any(that: isA<SignUpRequested>()))).called(1);
+
+      const userId = '3f1c2e9a-0000-4000-8000-000000000001';
       await emit(
         tester,
         result(
           1,
           AuthOperation.signUp,
           AuthActionKind.success,
-          'Check your inbox to confirm your email, then sign in.',
+          // Even a server message carrying the id must not reach the user.
+          'Created $userId',
           signUpResult: const SignUpResult(
-            userId: 'u1',
+            userId: userId,
             needsEmailConfirmation: true,
           ),
         ),
       );
       expect(find.textContaining('Check your inbox'), findsOneWidget);
-      expect(find.textContaining('u1'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(CupertinoAlertDialog),
+          matching: find.textContaining('ada@b.co'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining(userId), findsNothing);
       verifyNever(() => session.add(const SignUpCompleted()));
+
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      // Back to the previous page (Sign In in the app).
+      expect(find.text('Base'), findsOneWidget);
     });
 
     testWidgets('a session-opening sign-up shows nothing (the root gate '
@@ -236,6 +585,54 @@ void main() {
       );
       expect(find.byType(CupertinoAlertDialog), findsNothing);
       verifyNever(() => session.add(const SignUpCompleted()));
+    });
+
+    testWidgets('name fields use the person icon, not the email icon', (
+      tester,
+    ) async {
+      await pump(tester, const SignUpScreen());
+      for (final hint in ['First Name', 'Last Name']) {
+        final field = roundedOf(tester, hint);
+        expect(field.icon, isNull, reason: hint);
+        expect(field.prefixIcon, CupertinoIcons.person, reason: hint);
+      }
+      expect(find.byIcon(CupertinoIcons.person), findsNWidgets(2));
+      expect(
+        textFieldOf(tester, 'First Name').autofillHints,
+        contains(AutofillHints.givenName),
+      );
+      expect(
+        textFieldOf(tester, 'Last Name').autofillHints,
+        contains(AutofillHints.familyName),
+      );
+      expect(
+        textFieldOf(tester, 'Email').autofillHints,
+        contains(AutofillHints.email),
+      );
+    });
+
+    testWidgets('password fields are obscured with a toggle and new-password '
+        'autofill', (tester) async {
+      await pump(tester, const SignUpScreen());
+      for (final hint in ['Password', 'Confirm Password']) {
+        final field = textFieldOf(tester, hint);
+        expect(field.obscureText, isTrue, reason: hint);
+        expect(field.autofillHints, contains(AutofillHints.newPassword));
+      }
+      final toggles = find.byKey(const ValueKey('obscure-toggle'));
+      expect(toggles, findsNWidgets(2));
+      await tester.ensureVisible(toggles.last);
+      await tester.tap(toggles.last);
+      await tester.pump();
+      expect(textFieldOf(tester, 'Confirm Password').obscureText, isFalse);
+      expect(textFieldOf(tester, 'Password').obscureText, isTrue);
+    });
+
+    testWidgets('the social row is hidden behind the flag', (tester) async {
+      await pump(tester, const SignUpScreen());
+      expect(AppFeatures.socialLogin, isFalse);
+      expect(find.textContaining('Or sign up with'), findsNothing);
+      expect(find.textContaining('social account'), findsNothing);
     });
   });
 
@@ -262,6 +659,29 @@ void main() {
         result(1, AuthOperation.signUp, AuthActionKind.failure, 'Nope'),
       );
       expect(find.byType(CupertinoAlertDialog), findsNothing);
+    });
+
+    testWidgets('email and password autofill; password obscured with a '
+        'toggle; no social row', (tester) async {
+      await pump(tester, const SignInScreen());
+      expect(
+        textFieldOf(tester, 'Email').autofillHints,
+        contains(AutofillHints.email),
+      );
+      final password = textFieldOf(tester, 'Password');
+      expect(password.obscureText, isTrue);
+      expect(password.autofillHints, contains(AutofillHints.password));
+      await tester.tap(find.byKey(const ValueKey('obscure-toggle')));
+      await tester.pump();
+      expect(textFieldOf(tester, 'Password').obscureText, isFalse);
+      expect(find.textContaining('Or sign in with'), findsNothing);
+    });
+
+    testWidgets('Forgot password opens the reset screen', (tester) async {
+      await pump(tester, const SignInScreen());
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ResetPasswordScreen), findsOneWidget);
     });
   });
 }

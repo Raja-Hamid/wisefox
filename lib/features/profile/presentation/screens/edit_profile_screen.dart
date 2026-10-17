@@ -1,8 +1,11 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wisefox/core/common/widgets/back_chevron_button.dart';
 import 'package:wisefox/core/common/widgets/background_gradient.dart';
+import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/core/utilities/validators.dart';
 import 'package:wisefox/core/common/widgets/rounded_gradient_button.dart';
 import 'package:wisefox/features/profile/domain/entities/profile_entity.dart';
@@ -45,21 +48,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _prefilled = true;
   }
 
-  /// Validates the controllers' text directly. `CustomTextField` only learns
-  /// its value from `onChanged`, so a prefilled field that was never edited
-  /// would fail `FormState.validate()` (fixed in Phase 3). Errors are still
-  /// shown through the form when something is actually invalid.
-  bool _isValid() {
-    final valid =
-        Validators.validateName(_firstNameController.text) == null &&
-        Validators.validateName(_lastNameController.text) == null;
-    if (!valid) _formKey.currentState?.validate();
-    return valid;
-  }
-
-  static String _initial(ProfileEntity? entity) {
-    final name = entity?.firstName?.trim() ?? '';
-    return name.isEmpty ? '?' : name[0].toUpperCase();
+  void _submit(BuildContext context) {
+    final bloc = context.read<ProfileBloc>();
+    if (bloc.state.isBusy) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    bloc.add(
+      ProfileUpdated(
+        firstName: _firstNameController.text.trim(),
+        lastName: _lastNameController.text.trim(),
+      ),
+    );
   }
 
   @override
@@ -98,14 +97,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          CupertinoButton(
-                            padding: EdgeInsets.zero,
+                          BackChevronButton(
                             onPressed: () => Navigator.of(context).pop(),
-                            child: Icon(
-                              CupertinoIcons.back,
-                              size: 28.sp,
-                              color: AppColors.white,
-                            ),
                           ),
                           Text(
                             'Edit Profile',
@@ -128,25 +121,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       children: [
                         Stack(
                           children: [
-                            Container(
-                              padding: EdgeInsets.all(45.r),
-                              decoration: BoxDecoration(
-                                color: AppColors.purple,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Text(
-                                _initial(state.profile),
-                                style: TextStyle(
-                                  color: AppColors.white,
-                                  fontSize: 50.sp,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                            UserAvatar(
+                              firstName: state.profile?.firstName,
+                              size: 120.r,
                             ),
                             Positioned(
                               right: 0,
-                              bottom: 15.h,
+                              bottom: 8.h,
                               child: GestureDetector(
+                                key: const ValueKey('edit-profile-photo'),
+                                // Photo upload arrives in Phase 6.
+                                onTap:
+                                    () => DialogHelpers.showToast(
+                                      context,
+                                      'Changing your photo is coming soon.',
+                                    ),
                                 child: Container(
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
@@ -161,7 +150,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     ),
                                   ),
                                 ),
-                                onTap: () {},
                               ),
                             ),
                           ],
@@ -202,39 +190,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                       title: 'First Name',
                                       hintedText: 'Enter your first name',
                                       controller: _firstNameController,
-                                      validator:
-                                          (value) =>
-                                              Validators.validateName(value),
+                                      prefixIcon: CupertinoIcons.person,
+                                      keyboardType: TextInputType.name,
+                                      textInputAction: TextInputAction.next,
+                                      autofillHints: const [
+                                        AutofillHints.givenName,
+                                      ],
+                                      validator: Validators.validateName,
                                     ),
                                     SizedBox(height: 15.h),
                                     CustomTextField(
                                       title: 'Last Name',
                                       hintedText: 'Enter your last name',
                                       controller: _lastNameController,
-                                      validator:
-                                          (value) =>
-                                              Validators.validateName(value),
+                                      prefixIcon: CupertinoIcons.person,
+                                      keyboardType: TextInputType.name,
+                                      textInputAction: TextInputAction.done,
+                                      autofillHints: const [
+                                        AutofillHints.familyName,
+                                      ],
+                                      validator: Validators.validateName,
+                                      onSubmitted: (_) => _submit(context),
                                     ),
                                     SizedBox(height: 30.h),
                                     RoundedGradientButton(
                                       title: 'Update',
-                                      onPressed: () {
-                                        final bloc =
-                                            context.read<ProfileBloc>();
-                                        if (bloc.state.isBusy) return;
-                                        if (_isValid()) {
-                                          bloc.add(
-                                            ProfileUpdated(
-                                              firstName:
-                                                  _firstNameController.text
-                                                      .trim(),
-                                              lastName:
-                                                  _lastNameController.text
-                                                      .trim(),
-                                            ),
-                                          );
-                                        }
-                                      },
+                                      onPressed: () => _submit(context),
                                     ),
                                   ],
                                 ),

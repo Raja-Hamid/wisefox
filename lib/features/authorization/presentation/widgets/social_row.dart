@@ -1,62 +1,65 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:wisefox/core/config/features.dart';
+import 'package:wisefox/core/utilities/app_assets.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
+/// "Or [label]" plus the Google / Microsoft / Apple buttons. Renders nothing
+/// while [AppFeatures.socialLogin] is off.
 class SocialRow extends StatelessWidget {
-  const SocialRow({super.key});
+  /// The caption above the buttons, e.g. 'Or sign in with'.
+  final String label;
+
+  const SocialRow({super.key, this.label = 'Or continue with'});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        Container(
-          height: 65,
-          width: 65,
-          padding: EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: AppColors.lightGreen.withValues(alpha: 0.25),
-            shape: BoxShape.circle,
+    if (!AppFeatures.socialLogin) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(top: 30.h),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: TextStyle(color: AppColors.offWhite, fontSize: 14.sp),
           ),
-          child: SvgPicture.asset(
-            'assets/icons/Google.svg',
-            colorFilter: ColorFilter.mode(AppColors.white, BlendMode.srcIn),
-            height: 25.h,
-            width: 25.w,
+          SizedBox(height: 30.h),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: const [
+              _SocialButton(AppAssets.google),
+              _SocialButton(AppAssets.microsoft),
+              _SocialButton(AppAssets.apple),
+            ],
           ),
-        ),
-        Container(
-          height: 65.h,
-          width: 65.w,
-          padding: EdgeInsets.all(15.r),
-          decoration: BoxDecoration(
-            color: AppColors.lightGreen.withValues(alpha: 0.25),
-            shape: BoxShape.circle,
-          ),
-          child: SvgPicture.asset(
-            'assets/icons/Microsoft.svg',
-            colorFilter: ColorFilter.mode(AppColors.white, BlendMode.srcIn),
-            height: 25.h,
-            width: 25.w,
-          ),
-        ),
-        Container(
-          height: 65.h,
-          width: 65.w,
-          padding: EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: AppColors.lightGreen.withValues(alpha: 0.25),
-            shape: BoxShape.circle,
-          ),
-          child: SvgPicture.asset(
-            'assets/icons/Apple.svg',
-            colorFilter: ColorFilter.mode(AppColors.white, BlendMode.srcIn),
-            height: 25.h,
-            width: 25.w,
-          ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SocialButton extends StatelessWidget {
+  final String asset;
+
+  const _SocialButton(this.asset);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 65.r,
+      width: 65.r,
+      padding: EdgeInsets.all(15.r),
+      decoration: BoxDecoration(
+        color: AppColors.lightGreen.withValues(alpha: 0.25),
+        shape: BoxShape.circle,
+      ),
+      child: SvgPicture.asset(
+        asset,
+        colorFilter: ColorFilter.mode(AppColors.white, BlendMode.srcIn),
+        height: 25.r,
+        width: 25.r,
+      ),
     );
   }
 }

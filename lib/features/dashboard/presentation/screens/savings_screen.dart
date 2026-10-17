@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:wisefox/core/common/widgets/error_retry.dart';
+import 'package:wisefox/core/utilities/app_assets.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
@@ -27,11 +30,13 @@ class _SavingsScreenState extends State<SavingsScreen> {
       buildWhen:
           (previous, current) =>
               previous.savings != current.savings ||
+              previous.user?.currency != current.user?.currency ||
               previous.hasData != current.hasData ||
               previous.status != current.status ||
               previous.loadError != current.loadError,
       builder: (context, state) {
         final savings = state.savings;
+        final currency = state.user?.currency ?? 'PKR';
         return CupertinoPageScaffold(
           backgroundColor: AppColors.eggWhite,
           child: Padding(
@@ -68,7 +73,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                         child: Padding(
                           padding: EdgeInsets.all(8.r),
                           child: SvgPicture.asset(
-                            'assets/icons/Savings-Icon.svg',
+                            AppAssets.savings,
                             colorFilter: ColorFilter.mode(
                               AppColors.lightGreen,
                               BlendMode.srcIn,
@@ -77,12 +82,16 @@ class _SavingsScreenState extends State<SavingsScreen> {
                         ),
                       ),
                       SizedBox(height: 30.h),
-                      Text(
-                        'Rs.${state.totalSaved}',
-                        style: TextStyle(
-                          color: AppColors.lightGreyish,
-                          fontSize: 38.sp,
-                          fontWeight: FontWeight.w700,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          formatMoney(state.totalSaved, currency: currency),
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: AppColors.lightGreyish,
+                            fontSize: 38.sp,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -151,7 +160,8 @@ class _SavingsScreenState extends State<SavingsScreen> {
                                   category: savings[index].category,
                                   savedAmount: savings[index].savedAmount,
                                   totalAmount: savings[index].totalAmount,
-                                  duration: savings[index].deadline,
+                                  deadline: savings[index].deadline,
+                                  currency: currency,
                                   height: 175.h,
                                 ),
                               );
@@ -175,24 +185,10 @@ class _LoadError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          message ?? "Couldn't load your savings.",
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.grey, fontSize: 14.sp),
-        ),
-        CupertinoButton(
-          child: Text(
-            'Retry',
-            style: TextStyle(color: AppColors.purple, fontSize: 14.sp),
-          ),
-          onPressed:
-              () =>
-                  context.read<DashboardBloc>().add(const DashboardRefreshed()),
-        ),
-      ],
+    return ErrorRetry(
+      message: message ?? "Couldn't load your savings.",
+      onRetry:
+          () => context.read<DashboardBloc>().add(const DashboardRefreshed()),
     );
   }
 }

@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:wisefox/core/utilities/app_assets.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/dependency_injection.dart';
 import 'package:wisefox/features/authorization/presentation/screens/sign_in_screen.dart';
 import 'package:wisefox/features/onboarding/data/onboarding_store.dart';
+
+/// One onboarding page: its illustration and caption.
+typedef OnboardingPage = ({String image, String title});
 
 class OnboardingScreens extends StatefulWidget {
   /// Defaults to the registered [OnboardingStore].
@@ -14,17 +18,34 @@ class OnboardingScreens extends StatefulWidget {
 
   const OnboardingScreens({super.key, this.store});
 
+  static const List<OnboardingPage> pages = [
+    (
+      image: AppAssets.wallet,
+      title: 'Easily track your daily\nincome and expenses.',
+    ),
+    (
+      image: AppAssets.safebox,
+      title: 'Your data is protected with\nbank-level security standards.',
+    ),
+    (
+      image: AppAssets.money,
+      title: 'Visualize your spending habits\nand make smarter decisions.',
+    ),
+  ];
+
   @override
   State<OnboardingScreens> createState() => _OnboardingScreensState();
 }
 
 class _OnboardingScreensState extends State<OnboardingScreens> {
   final PageController _pageController = PageController();
-  int currentPage = 0;
+  int _currentPage = 0;
   bool _leaving = false;
 
-  void nextPage() {
-    if (currentPage < titles.length - 1) {
+  static const _pages = OnboardingScreens.pages;
+
+  void _nextPage() {
+    if (_currentPage < _pages.length - 1) {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeInOut,
@@ -45,17 +66,6 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
     );
   }
 
-  List<String> titles = [
-    'Easily track your daily\nincome and expenses.',
-    'Your data is protected with\nbank-level security standards.',
-    'Visualize your spending habits\nand make smarter decisions.',
-  ];
-  List<String> images = [
-    'assets/images/Wallet.png',
-    'assets/images/Safebox.png',
-    'assets/images/Money.png',
-  ];
-
   @override
   void dispose() {
     _pageController.dispose();
@@ -64,103 +74,123 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
 
   @override
   Widget build(BuildContext context) {
+    final isLast = _currentPage == _pages.length - 1;
     return CupertinoPageScaffold(
       backgroundColor: AppColors.white,
-      child: Padding(
-        padding: EdgeInsets.only(top: 100, right: 30, left: 30, bottom: 60),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: titles.length,
-                onPageChanged: (index) {
-                  setState(() {
-                    currentPage = index;
-                  });
-                },
-                itemBuilder: (context, index) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Image.asset(
-                          images[index],
-                          width: 500,
-                          height: 500,
-                        ),
-                      ),
-                      Text(
-                        titles[index],
-                        style: TextStyle(
-                          color: AppColors.black,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+      child: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(30.w, 40.h, 30.w, 30.h),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: _pages.length,
+                  onPageChanged:
+                      (index) => setState(() => _currentPage = index),
+                  itemBuilder:
+                      (context, index) => _OnboardingPageView(_pages[index]),
+                ),
+              ),
+              SizedBox(height: 24.h),
+              Row(
+                children: List.generate(_pages.length, (index) {
+                  final active = _currentPage == index;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: EdgeInsets.symmetric(horizontal: 4.w),
+                    width: active ? 12.r : 8.r,
+                    height: active ? 12.r : 8.r,
+                    decoration: BoxDecoration(
+                      color: active ? AppColors.purple : AppColors.lightPurple,
+                      shape: BoxShape.circle,
+                    ),
                   );
-                },
+                }),
               ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: List.generate(
-                titles.length,
-                (index) => AnimatedContainer(
-                  padding: EdgeInsets.zero,
-                  duration: const Duration(milliseconds: 200),
-                  margin: EdgeInsets.symmetric(horizontal: 4),
-                  width: currentPage == index ? 12 : 8,
-                  height: currentPage == index ? 12 : 8,
-                  decoration: BoxDecoration(
-                    color:
-                        currentPage == index
-                            ? AppColors.purple
-                            : AppColors.lightPurple,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(height: 50),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  alignment: Alignment.centerLeft,
-                  onPressed: _finish,
-                  child: Text(
-                    'Skip',
-                    style: TextStyle(color: AppColors.purple, fontSize: 16),
-                  ),
-                ),
-                GestureDetector(
-                  child: CircleAvatar(
-                    radius: 30,
-                    backgroundColor: AppColors.blue,
-                    child: SvgPicture.asset(
-                      'assets/icons/Arrow-Right.svg',
-                      colorFilter: ColorFilter.mode(
-                        AppColors.offWhite,
-                        BlendMode.srcIn,
+              SizedBox(height: 32.h),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    alignment: Alignment.centerLeft,
+                    onPressed: _finish,
+                    child: Text(
+                      'Skip',
+                      style: TextStyle(
+                        color: AppColors.purple,
+                        fontSize: 16.sp,
                       ),
                     ),
                   ),
-                  onTap: () {
-                    nextPage();
-                  },
-                ),
-              ],
-            ),
-          ],
+                  Semantics(
+                    button: true,
+                    label: isLast ? 'Get started' : 'Next',
+                    child: GestureDetector(
+                      key: const ValueKey('onboarding-next'),
+                      onTap: _nextPage,
+                      child: Container(
+                        width: 60.r,
+                        height: 60.r,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppColors.blue,
+                          shape: BoxShape.circle,
+                        ),
+                        child: SvgPicture.asset(
+                          AppAssets.arrowRight,
+                          width: 24.r,
+                          height: 24.r,
+                          colorFilter: ColorFilter.mode(
+                            AppColors.offWhite,
+                            BlendMode.srcIn,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// The illustration takes whatever height is left after the caption, capped
+/// at the design size, so small phones never overflow.
+class _OnboardingPageView extends StatelessWidget {
+  final OnboardingPage page;
+
+  const _OnboardingPageView(this.page);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 333.w, maxHeight: 420.h),
+              child: Image.asset(page.image, fit: BoxFit.contain),
+            ),
+          ),
+        ),
+        SizedBox(height: 16.h),
+        Text(
+          page.title,
+          style: TextStyle(
+            color: AppColors.black,
+            fontSize: 22.sp,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show LinearProgressIndicator;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
+import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
@@ -20,8 +22,8 @@ class MockDashboardBloc extends MockBloc<DashboardEvent, DashboardState>
     implements DashboardBloc {}
 
 /// Runs [body] while ignoring RenderFlex overflow reports. The test font is
-/// wider than the real one and some existing cards (IncomeCardPreview,
-/// SavingsCard) have fixed sizes; their layout is reworked in Phase 3.
+/// wider than the real one and Home's ExpenseChart placeholder (Phase 5)
+/// has a fixed-width row.
 Future<void> ignoringOverflow(Future<void> Function() body) async {
   final original = FlutterError.onError;
   FlutterError.onError = (details) {
@@ -116,11 +118,58 @@ void main() {
           ],
         ),
       );
-      await ignoringOverflow(() async {
+      await pump(tester, const SavingsScreen());
+      expect(find.text('Car fund'), findsOneWidget);
+      // Header total and the card's saved amount, both formatted.
+      expect(find.text('Rs. 1,250'), findsNWidgets(2));
+      expect(find.text('Rs. 5,000'), findsOneWidget);
+      expect(find.text('1 Jun 2027'), findsOneWidget);
+      final bar = tester.widget<LinearProgressIndicator>(
+        find.byType(LinearProgressIndicator),
+      );
+      expect(bar.value, 0.25);
+    });
+
+    testWidgets(
+      'a goal with a zero total shows an empty bar, in the user currency',
+      (tester) async {
+        when(() => bloc.state).thenReturn(
+          DashboardState(
+            status: DashboardStatus.ready,
+            user: const UserEntity(id: 'u-1', currency: 'USD'),
+            savings: [
+              SavingEntity(
+                id: 'g-1',
+                category: SavingsCategory.education,
+                description: 'Course',
+                totalAmount: 0,
+                savedAmount: 0,
+                deadline: DateTime(2027, 1, 15),
+              ),
+            ],
+          ),
+        );
         await pump(tester, const SavingsScreen());
-        expect(find.text('Car fund'), findsOneWidget);
-        expect(find.text('Rs.1250.0'), findsOneWidget);
-      });
+        final bar = tester.widget<LinearProgressIndicator>(
+          find.byType(LinearProgressIndicator),
+        );
+        expect(bar.value, 0);
+        expect(find.text('\$0'), findsNWidgets(3));
+        expect(find.byIcon(CupertinoIcons.book), findsOneWidget);
+      },
+    );
+
+    testWidgets('a failed first fetch shows the shared Retry', (tester) async {
+      when(() => bloc.state).thenReturn(
+        const DashboardState(
+          status: DashboardStatus.failure,
+          loadError: 'Offline',
+        ),
+      );
+      await pump(tester, const SavingsScreen());
+      expect(find.byType(ErrorRetry), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      verify(() => bloc.add(const DashboardRefreshed())).called(1);
     });
   });
 

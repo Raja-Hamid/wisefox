@@ -110,6 +110,61 @@ void main() {
     });
   });
 
+  group('JWT issued at future (PGRST303)', () {
+    const skew = PostgrestException(
+      message: 'JWT issued at future',
+      code: jwtIssuedAtFutureCode,
+    );
+    late Duration savedDelay;
+
+    setUp(() {
+      savedDelay = jwtSkewRetryDelay;
+      jwtSkewRetryDelay = Duration.zero;
+    });
+    tearDown(() => jwtSkewRetryDelay = savedDelay);
+
+    test('retries and returns the result once the token is accepted', () async {
+      var calls = 0;
+      final result = await guardRemote(() async {
+        calls++;
+        if (calls < 3) throw skew;
+        return 'ok';
+      });
+      expect(result, 'ok');
+      expect(calls, 3);
+    });
+
+    test('gives up after two retries with the generic message', () async {
+      var calls = 0;
+      await expectLater(
+        guardRemote<void>(() async {
+          calls++;
+          throw skew;
+        }),
+        throwsA(
+          isA<ServerException>().having(
+            (e) => e.message,
+            'message',
+            ErrorMessages.generic,
+          ),
+        ),
+      );
+      expect(calls, 3);
+    });
+
+    test('other Postgrest errors are not retried', () async {
+      var calls = 0;
+      await expectLater(
+        guardRemote<void>(() async {
+          calls++;
+          throw const PostgrestException(message: 'x', code: '42501');
+        }),
+        throwsA(isA<ServerException>()),
+      );
+      expect(calls, 1);
+    });
+  });
+
   group('StorageException', () {
     test('404 is not found', () async {
       expect(

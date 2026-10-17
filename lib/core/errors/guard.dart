@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:wisefox/core/errors/exceptions.dart';
@@ -29,19 +30,45 @@ abstract final class ErrorMessages {
   static const fileTooLarge = 'The file is too large';
 }
 
+/// PostgREST's "JWT issued at future" code. The local stack sometimes
+/// returns it for a token issued a moment ago (its clock lags right after
+/// idling); the same request succeeds a second later.
+const String jwtIssuedAtFutureCode = 'PGRST303';
+
+/// How long [guardRemote] waits before retrying a [jwtIssuedAtFutureCode]
+/// rejection. Tests set it to [Duration.zero].
+@visibleForTesting
+Duration jwtSkewRetryDelay = const Duration(seconds: 1);
+
+/// How many times [guardRemote] retries a [jwtIssuedAtFutureCode] rejection.
+const int _jwtSkewRetries = 2;
+
 /// Runs [body] and converts any error it throws into a [ServerException]
 /// carrying a user-facing message. A [ServerException] thrown by [body] is
 /// rethrown unchanged.
 ///
+/// A [PostgrestException] with [jwtIssuedAtFutureCode] is retried (up to
+/// twice, [jwtSkewRetryDelay] apart) before it is reported. PostgREST
+/// rejects such a request before running any SQL, so the retry is safe for
+/// writes too.
+///
 /// Use it around every Supabase call in a datasource:
 /// `Future<T> foo() => guardRemote(() async { ... });`
 Future<T> guardRemote<T>(Future<T> Function() body) async {
-  try {
-    return await body();
-  } on ServerException {
-    rethrow;
-  } catch (e) {
-    throw ServerException(message: friendlyErrorMessage(e));
+  for (var attempt = 0; ; attempt++) {
+    try {
+      return await body();
+    } on ServerException {
+      rethrow;
+    } on PostgrestException catch (e) {
+      if (e.code == jwtIssuedAtFutureCode && attempt < _jwtSkewRetries) {
+        await Future<void>.delayed(jwtSkewRetryDelay);
+        continue;
+      }
+      throw ServerException(message: friendlyErrorMessage(e));
+    } catch (e) {
+      throw ServerException(message: friendlyErrorMessage(e));
+    }
   }
 }
 

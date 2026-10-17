@@ -1,18 +1,38 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
-class CustomTextField extends StatelessWidget {
+/// A titled form field on a white rounded box.
+///
+/// The field's form value always mirrors [controller] (an internal one is
+/// used when none is given): it starts from the controller's text and follows
+/// every change to it, typed or programmatic, so a prefilled field validates
+/// without being edited.
+///
+/// [icon] is a trailing icon (tappable through [onIconTap]); [prefixIcon] a
+/// leading one. With [obscureText] and [showObscureToggle], a built-in eye
+/// button replaces [icon] and toggles visibility.
+class CustomTextField extends StatefulWidget {
   final String title;
   final String hintedText;
   final TextInputType? keyboardType;
   final IconData? icon;
+  final IconData? prefixIcon;
   final void Function()? onTap;
   final void Function()? onIconTap;
   final TextEditingController? controller;
   final bool obscureText;
+  final bool showObscureToggle;
   final bool readOnly;
   final String? Function(String?)? validator;
+  final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
+  final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final AutovalidateMode? autovalidateMode;
 
   const CustomTextField({
     super.key,
@@ -20,65 +40,178 @@ class CustomTextField extends StatelessWidget {
     required this.hintedText,
     this.keyboardType,
     this.icon,
+    this.prefixIcon,
     this.onTap,
     this.onIconTap,
     this.controller,
     this.obscureText = false,
+    this.showObscureToggle = false,
     this.readOnly = false,
     this.validator,
+    this.textInputAction,
+    this.inputFormatters,
+    this.autofillHints,
+    this.onChanged,
+    this.onSubmitted,
+    this.autovalidateMode,
   });
 
   @override
+  State<CustomTextField> createState() => _CustomTextFieldState();
+}
+
+class _CustomTextFieldState extends State<CustomTextField> {
+  final _fieldKey = GlobalKey<FormFieldState<String>>();
+  TextEditingController? _ownController;
+  late bool _obscured;
+
+  TextEditingController get _controller =>
+      widget.controller ?? (_ownController ??= TextEditingController());
+
+  @override
+  void initState() {
+    super.initState();
+    _obscured = widget.obscureText;
+    _controller.addListener(_syncFromController);
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      (oldWidget.controller ?? _ownController)?.removeListener(
+        _syncFromController,
+      );
+      if (widget.controller != null) {
+        _ownController?.dispose();
+        _ownController = null;
+      }
+      _controller.addListener(_syncFromController);
+      _syncFromController();
+    }
+    if (oldWidget.obscureText != widget.obscureText) {
+      _obscured = widget.obscureText;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_syncFromController);
+    _ownController?.dispose();
+    super.dispose();
+  }
+
+  void _syncFromController() {
+    final state = _fieldKey.currentState;
+    if (state == null || state.value == _controller.text) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      // Text set during a build: update the form value after the frame.
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncFromController();
+      });
+      return;
+    }
+    state.didChange(_controller.text);
+  }
+
+  Widget? _suffix() {
+    if (widget.obscureText && widget.showObscureToggle) {
+      return Padding(
+        padding: EdgeInsets.only(right: 12.w),
+        child: GestureDetector(
+          key: const ValueKey('obscure-toggle'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _obscured = !_obscured),
+          child: Icon(
+            _obscured ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+            size: 20,
+            color: CupertinoColors.systemGrey,
+            semanticLabel: _obscured ? 'Show password' : 'Hide password',
+          ),
+        ),
+      );
+    }
+    if (widget.icon == null) return null;
+    return Padding(
+      padding: EdgeInsets.only(right: 12.w),
+      child: GestureDetector(
+        onTap: widget.onIconTap,
+        child: Icon(widget.icon, size: 20, color: CupertinoColors.systemGrey),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final obscure =
+        widget.showObscureToggle && widget.obscureText
+            ? _obscured
+            : widget.obscureText;
     return FormField<String>(
-      validator: validator,
+      key: _fieldKey,
+      initialValue: _controller.text,
+      validator: widget.validator,
+      autovalidateMode: widget.autovalidateMode,
       builder: (FormFieldState<String> state) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: TextStyle(
-                color: AppColors.lightBlack,
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w600,
+            // Announced with the field below instead, so a filled field
+            // (whose placeholder is gone) still has a name.
+            ExcludeSemantics(
+              child: Text(
+                widget.title,
+                style: TextStyle(
+                  color: AppColors.lightBlack,
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             SizedBox(height: 10.h),
-            CupertinoTextField(
-              controller: controller,
-              placeholder: hintedText,
-              keyboardType: keyboardType,
-              obscureText: obscureText,
-              readOnly: readOnly,
-              onTap: onTap,
-              onChanged: (value) => state.didChange(value),
-              padding: EdgeInsets.all(12.r),
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                border: Border.all(
-                  color: AppColors.darkGrey.withValues(alpha: 0.3),
+            Semantics(
+              label: widget.title,
+              child: CupertinoTextField(
+                controller: _controller,
+                placeholder: widget.hintedText,
+                keyboardType: widget.keyboardType,
+                obscureText: obscure,
+                readOnly: widget.readOnly,
+                onTap: widget.onTap,
+                textInputAction: widget.textInputAction,
+                inputFormatters: widget.inputFormatters,
+                autofillHints: widget.autofillHints ?? const <String>[],
+                onChanged: widget.onChanged,
+                onSubmitted: widget.onSubmitted,
+                padding: EdgeInsets.all(12.r),
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  border: Border.all(
+                    color:
+                        state.hasError
+                            ? CupertinoColors.systemRed.withValues(alpha: 0.6)
+                            : AppColors.darkGrey.withValues(alpha: 0.3),
+                  ),
+                  borderRadius: BorderRadius.circular(15.r),
                 ),
-                borderRadius: BorderRadius.circular(15.r),
-              ),
-              suffix:
-                  icon != null
-                      ? Padding(
-                        padding: EdgeInsets.only(right: 12.w),
-                        child: GestureDetector(
-                          onTap: onIconTap,
+                prefix:
+                    widget.prefixIcon != null
+                        ? Padding(
+                          padding: EdgeInsets.only(left: 12.w),
                           child: Icon(
-                            icon,
+                            widget.prefixIcon,
                             size: 20,
                             color: CupertinoColors.systemGrey,
                           ),
-                        ),
-                      )
-                      : null,
-              style: TextStyle(
-                color: AppColors.black,
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w500,
+                        )
+                        : null,
+                suffix: _suffix(),
+                style: TextStyle(
+                  color: AppColors.black,
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             if (state.hasError)

@@ -1,9 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wisefox/core/common/widgets/back_chevron_button.dart';
 import 'package:wisefox/core/common/widgets/background_gradient.dart';
+import 'package:wisefox/core/common/widgets/error_retry.dart';
+import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
-import 'package:wisefox/features/profile/domain/entities/profile_entity.dart';
+import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
@@ -49,14 +52,8 @@ class ProfileScreen extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        CupertinoButton(
-                          padding: EdgeInsets.zero,
+                        BackChevronButton(
                           onPressed: () => Navigator.of(context).pop(),
-                          child: Icon(
-                            CupertinoIcons.back,
-                            size: 28.sp,
-                            color: AppColors.white,
-                          ),
                         ),
                         Text(
                           'Profile',
@@ -68,15 +65,15 @@ class ProfileScreen extends StatelessWidget {
                           textAlign: TextAlign.center,
                         ),
                         CupertinoButton(
+                          key: const ValueKey('profile-sign-out'),
                           padding: EdgeInsets.zero,
-                          onPressed:
-                              () => context.read<ProfileBloc>().add(
-                                const SignOutRequested(),
-                              ),
+                          onPressed: () => _confirmSignOut(context),
+                          // An arrow leaving the box: "sign out".
                           child: Icon(
-                            CupertinoIcons.square_arrow_right,
+                            CupertinoIcons.square_arrow_left,
                             size: 28.sp,
                             color: AppColors.white,
+                            semanticLabel: 'Sign out',
                           ),
                         ),
                       ],
@@ -88,31 +85,43 @@ class ProfileScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Container(
-                        padding: EdgeInsets.all(75.r),
-                        decoration: BoxDecoration(
-                          color: AppColors.purple,
-                          shape: BoxShape.circle,
-                        ),
+                      // The avatar URL is wired up with uploads in Phase 6.
+                      UserAvatar(firstName: entity.firstName, size: 140.r),
+                      SizedBox(height: 10.h),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 30.w),
                         child: Text(
-                          _initial(entity),
+                          entity.fullName.isEmpty
+                              ? 'Your Profile'
+                              : entity.fullName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: AppColors.white,
-                            fontSize: 55.sp,
+                            color: AppColors.lightGreyish,
+                            fontSize: 20.sp,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                      SizedBox(height: 10.h),
-                      Text(
-                        entity.fullName,
-                        style: TextStyle(
-                          color: AppColors.lightGreyish,
-                          fontSize: 20.sp,
-                          fontWeight: FontWeight.w700,
+                      if ((entity.email ?? '').isNotEmpty) ...[
+                        SizedBox(height: 4.h),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 30.w),
+                          child: Text(
+                            entity.email!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.lightGreyish.withValues(
+                                alpha: 0.85,
+                              ),
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 15.h),
+                      ],
+                      SizedBox(height: 10.h),
                       Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(10.r),
@@ -152,6 +161,12 @@ class ProfileScreen extends StatelessWidget {
                                 title: 'Settings',
                                 leadingIcon: CupertinoIcons.settings,
                                 trailingIcon: CupertinoIcons.arrow_right,
+                                // The settings screen arrives in Phase 6.
+                                onTap:
+                                    () => DialogHelpers.showToast(
+                                      context,
+                                      'Settings are coming soon.',
+                                    ),
                               ),
                               SizedBox(height: 10.h),
                               ProfileTile(
@@ -182,9 +197,21 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  static String _initial(ProfileEntity entity) {
-    final name = entity.firstName?.trim() ?? '';
-    return name.isEmpty ? '?' : name[0].toUpperCase();
+  /// Asks before signing out; the session gate handles navigation after.
+  static Future<void> _confirmSignOut(BuildContext context) async {
+    final bloc = context.read<ProfileBloc>();
+    if (bloc.state.isBusy) return;
+    final confirmed = await DialogHelpers.showConfirm(
+      context,
+      title: 'Sign Out',
+      message: 'Are you sure you want to sign out?',
+      confirmLabel: 'Sign Out',
+      destructive: true,
+    );
+    // The screen (and the shell's bloc) may be gone if the session ended
+    // while the dialog was open.
+    if (!confirmed || !context.mounted) return;
+    context.read<ProfileBloc>().add(const SignOutRequested());
   }
 }
 
@@ -200,41 +227,14 @@ class _LoadError extends StatelessWidget {
         child: SafeArea(
           child: Stack(
             children: [
-              CupertinoButton(
-                padding: EdgeInsets.all(10.w),
-                onPressed: () => Navigator.of(context).maybePop(),
-                child: Icon(
-                  CupertinoIcons.back,
-                  size: 28.sp,
-                  color: AppColors.white,
-                ),
-              ),
-              Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 30.w),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        message ?? 'Could not load your profile.',
-                        style: TextStyle(
-                          color: AppColors.lightGreyish,
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      SizedBox(height: 15.h),
-                      CupertinoButton(
-                        child: const Text('Retry'),
-                        onPressed:
-                            () => context.read<ProfileBloc>().add(
-                              const ProfileRefreshed(),
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
+              BackChevronButton(padding: EdgeInsets.all(10.w)),
+              ErrorRetry(
+                message: message ?? 'Could not load your profile.',
+                color: AppColors.lightGreyish,
+                onRetry:
+                    () => context.read<ProfileBloc>().add(
+                      const ProfileRefreshed(),
+                    ),
               ),
             ],
           ),

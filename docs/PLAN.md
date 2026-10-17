@@ -246,7 +246,7 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
   - `custom_text_field.dart` and `rounded_text_field.dart` take their starting value from, and stay synced to, the controller, so prefilled fields validate without edits.
   - Add `obscureText`, `textInputAction`, `inputFormatters`, `autofillHints` and an icon option. Name fields get a person icon instead of the email icon.
 - **`app_assets.dart`:** constants for every SVG and PNG, plus a category-to-icon map (Car, Property, Savings, Dollar-Circle and Empty-Wallet, falling back to `CupertinoIcons`).
-- **`formatters.dart`:** `formatMoney(amount, currency)`, `shortDate` and `relativeTime`. They replace every `'Rs. $x'` and every raw date `toString`.
+- **`formatters.dart`:** `formatMoney(amount, currency)`, `shortDate` and `relativeTime`. They replace every `'Rs. $x'` and every raw date `toString` on the screens Phase 3 wires (Home, Savings, Profile, the savings sheet's deadline). The mock-data widgets keep theirs until their phase rewrites them: `IncomeCard`, `SpendingsCard` and the sheets' `(Rs.)` labels in Phase 4; `ExpenseChart`, `IncomesChart` and `MonthlyRateCard` in Phase 5.
 - **Shared widgets:**
   - `EmptyState` and `ErrorRetry`.
   - `UserAvatar`: shows the image, the first initial, or `?`. Used by Home, `profile_screen.dart` (replaces the crashing `firstName![0]` and `userName!` at about line 150) and `edit_profile_screen.dart`.
@@ -260,7 +260,9 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
   - An inline Retry replaces the stuck dialog.
   - Pull-to-refresh.
   - The income carousel shows the 5 most recent, with relative times and an empty state.
-  - Time-of-day greeting with a sun or moon icon.
+  - Time-of-day greeting with a sun or moon icon. The greeting and relative times refresh every minute and on app resume.
+  - A `SafeArea` keeps scrolled content out from under the status bar.
+  - The hardcoded expense chart is replaced by a placeholder until Phase 5.
 - **Profile screens:**
   - Profile builds from `ProfileState`, shows the email, confirms sign-out, and drops the duplicate listener branch.
   - EditProfile prefills from the state, disposes its controllers and loses the empty `onTap`.
@@ -295,7 +297,7 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
   - Empty states.
   - Tap a card to edit it. Long-press offers Edit and Delete, and Delete asks for confirmation.
   - The 4 unused controllers are removed.
-  - Cards take entities and show icons from `AppAssets`.
+  - Cards take entities and show icons from `AppAssets`; `IncomeCard` and `SpendingsCard` take a numeric amount plus the currency and use `formatMoney`/`shortDate` (today they print `'Rs. $amount'`). Home's "See all" lands here, so the mock incomes go with this task.
 - **`savings_bottom_sheet.dart`:**
   - Deadline is required, defaults to six months out, must be in the future, and the picker fills in its starting value (fixes `DateTime.parse('')`).
   - Amount checks, with saved no more than the total.
@@ -345,12 +347,13 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
   - `incomes_chart.dart`: top 3 sources plus "+N more", with a working progress bar (`FractionallySizedBox` replaces the zero-size `Container`).
   - New `spending_breakdown_card.dart`: a category donut.
   - `monthly_rate_card.dart`: real values and changes, with the "expended  Rs." text fixed.
+  - Every amount in the charts and rate cards goes through `formatMoney` with the user's currency (no `'Rs.'` literals left in `lib/`).
 - **`statistics_screen.dart`:**
   - A period picker and a "‹ October 2026 ›" stepper.
   - Sections in order: Overview, then spending chart, by category, income sources, rates.
   - Empty state and pull-to-refresh.
   - The hardcoded `expenses` map is deleted.
-- **Home** shows the last 7 days of spending with the same chart; "See all" switches to Statistics.
+- **Home** shows the last 7 days of spending with the same chart, replacing the Phase 3 placeholder (`home-chart-placeholder`); "See all" switches to Statistics.
 
 **Done when**
 - `finance_aggregator_test.dart` covers:

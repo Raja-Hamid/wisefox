@@ -9,6 +9,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:wisefox/core/common/widgets/user_avatar.dart';
+import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/authorization/presentation/screens/sign_in_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
@@ -16,33 +18,7 @@ import 'package:wisefox/features/onboarding/presentation/screens/onboarding_scre
 import 'package:wisefox/features/profile/presentation/screens/profile_screen.dart';
 import 'package:wisefox/main.dart' as app;
 
-/// Pumps frames until [finder] matches (spinners never let pumpAndSettle
-/// finish).
-Future<void> pumpUntil(
-  WidgetTester tester,
-  Finder finder, {
-  Duration timeout = const Duration(seconds: 20),
-}) async {
-  final end = DateTime.now().add(timeout);
-  while (DateTime.now().isBefore(end)) {
-    await tester.pump(const Duration(milliseconds: 100));
-    if (finder.evaluate().isNotEmpty) return;
-  }
-  final texts = find
-      .byType(Text)
-      .evaluate()
-      .map((e) => (e.widget as Text).data)
-      .whereType<String>()
-      .join(' | ');
-  final screens = tester.allWidgets
-      .map((w) => w.runtimeType.toString())
-      .where((n) => n.endsWith('Screen') || n.contains('Error') || n.endsWith('Shell'))
-      .toSet()
-      .join(', ');
-  throw TestFailure(
-    'Timed out waiting for $finder. On screen: $texts. Widgets: $screens',
-  );
-}
+import 'helpers.dart';
 
 Future<void> tapTab(WidgetTester tester, int index) async {
   final bar = tester.getRect(find.byType(CupertinoTabBar));
@@ -55,7 +31,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('sign in, see own data, switch tabs, sign out', (tester) async {
-    // Overflow reports from fixed-size cards are Phase 3 layout work.
+    // Overflow reports from the ExpenseChart placeholder (Phase 5).
     final original = FlutterError.onError;
     FlutterError.onError = (details) {
       if (details.exceptionAsString().contains('overflowed')) return;
@@ -86,9 +62,10 @@ void main() {
     final fields = find.byType(EditableText);
     await tester.enterText(fields.at(0), 'demo@wisefox.test');
     await tester.enterText(fields.at(1), 'password123');
+    // The password field's done key submits the form (no button tap: the
+    // loading dialog would cover it).
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
-    await tester.tap(find.text('Sign In').last);
     final nameOrRetry = find.byWidgetPredicate(
       (w) => w is Text && (w.data == 'Demo Fox' || w.data == 'Retry'),
     );
@@ -115,7 +92,44 @@ void main() {
         rows.fold(0.0, (t, r) => t + (r['amount'] as num).toDouble());
     final balance = sum(incomes) - sum(spendings);
     expect(incomes, isNotEmpty);
-    await pumpUntil(tester, find.text('Rs.$balance'));
+    final totalBalance = find.byKey(const ValueKey('home-total-balance'));
+    await pumpUntil(tester, totalBalance);
+    expect(tester.widget<Text>(totalBalance).data, formatMoney(balance));
+
+    // The time-of-day greeting is shown.
+    final now = DateTime.now();
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            (w.data == greetingFor(now) ||
+                w.data == greetingFor(now.add(const Duration(minutes: 1)))),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(ValueKey(isDaytime(now) ? 'greeting-sun' : 'greeting-moon')),
+      findsOneWidget,
+    );
+
+    // The income carousel shows the most recent seeded income.
+    final latest =
+        await client
+            .from('incomes')
+            .select('id, amount')
+            .order('date', ascending: false)
+            .limit(1)
+            .single();
+    final latestCard = find.byKey(ValueKey('home-income-${latest['id']}'));
+    await pumpUntil(tester, latestCard);
+    expect(
+      find.descendant(
+        of: latestCard,
+        matching: find.text(formatMoney((latest['amount'] as num).toDouble())),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('home-incomes-empty')), findsNothing);
 
     // The shell's first fetch also loaded the three seeded goals.
     final savings =
@@ -126,24 +140,35 @@ void main() {
             .savings;
     expect(savings, hasLength(3));
 
-    // Switch tabs. The Savings tab is not opened here: SavingsCard loads
-    // category icons that don't exist yet (Phase 3), and the failed asset
-    // loads are uncaught errors in the test zone.
+    // Switch tabs.
     await tapTab(tester, 1);
     await pumpUntil(tester, find.text('Main Transactions'));
     await tapTab(tester, 2);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(CupertinoTabBar), findsOneWidget);
 
+    // Savings lists the seeded goals with their category icons.
+    await tapTab(tester, 3);
+    await pumpUntil(tester, find.text('My Active Savings'));
+    await pumpUntil(tester, find.text('Flutter course'));
+    await tester.pump(const Duration(milliseconds: 500));
+
     // Back to Home: still populated (no blank tab).
     await tapTab(tester, 0);
     expect(find.text('Demo Fox'), findsWidgets);
 
     // Profile opens inside the Home tab; sign out.
-    await tester.tap(find.text('Welcome Back!'));
+    await tester.tap(find.byType(UserAvatar));
     await pumpUntil(tester, find.byType(ProfileScreen));
-    await pumpUntil(tester, find.byIcon(CupertinoIcons.square_arrow_right));
-    await tester.tap(find.byIcon(CupertinoIcons.square_arrow_right));
+    await pumpUntil(tester, find.byKey(const ValueKey('profile-sign-out')));
+    await tester.tap(find.byKey(const ValueKey('profile-sign-out')));
+    // Sign-out asks for confirmation first.
+    final confirmSignOut = find.widgetWithText(
+      CupertinoDialogAction,
+      'Sign Out',
+    );
+    await pumpUntil(tester, confirmSignOut);
+    await tester.tap(confirmSignOut);
     await pumpUntil(tester, find.byType(SignInScreen));
     await tester.pump(const Duration(milliseconds: 600));
 

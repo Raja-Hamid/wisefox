@@ -1,364 +1,416 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:wisefox/core/common/widgets/empty_state.dart';
+import 'package:wisefox/core/common/widgets/error_retry.dart';
+import 'package:wisefox/core/common/widgets/user_avatar.dart';
+import 'package:wisefox/core/utilities/app_assets.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/core/utilities/formatters.dart';
+import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
+import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/bottom_nav_bar.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/expense_chart.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/gradient_card.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/income_card_preview.dart';
 import 'package:wisefox/features/profile/presentation/screens/profile_screen.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
-
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
+/// The user's currency code, defaulting to PKR.
+String _currencyOf(DashboardState state) {
+  final code = state.user?.currency?.trim() ?? '';
+  return code.isEmpty ? 'PKR' : code;
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  final List<Map<String, String>> incomes = [
-    {
-      'title': 'Salary',
-      'icon': 'assets/icons/Salary-Icon.svg',
-      'amount': '10,000',
-      'time': '2 days ago',
-    },
-    {
-      'title': 'Business',
-      'icon': 'assets/icons/Business-Icon.svg',
-      'amount': '8,000',
-      'time': '2 days ago',
-    },
-    {
-      'title': 'Freelance',
-      'icon': 'assets/icons/Freelance-Icon.svg',
-      'amount': '2,000',
-      'time': '4 days ago',
-    },
-  ];
+/// Greeting for the hour of [now]: morning 5-11, afternoon 12-16, evening
+/// 17-20, night otherwise.
+String greetingFor(DateTime now) {
+  final h = now.hour;
+  if (h >= 5 && h < 12) return 'Good morning';
+  if (h >= 12 && h < 17) return 'Good afternoon';
+  if (h >= 17 && h < 21) return 'Good evening';
+  return 'Good night';
+}
+
+/// Daytime (sun icon) is 6:00-17:59; the moon shows otherwise.
+bool isDaytime(DateTime now) => now.hour >= 6 && now.hour < 18;
+
+class HomeScreen extends StatelessWidget {
+  /// Source of "now" for the greeting, "This month" totals and relative
+  /// times. Defaults to [DateTime.now]; tests pass a fixed clock.
+  final DateTime Function()? clock;
+
+  const HomeScreen({super.key, this.clock});
+
+  DateTime _now() => (clock ?? DateTime.now)();
 
   @override
   Widget build(BuildContext context) {
     // The shell sends DashboardStarted; this screen only refreshes. Change
-    // feedback (dialogs) comes from DashboardFeedbackListener in the shell.
+    // feedback (dialogs) comes from DashboardFeedbackListener in the shell,
+    // so actions (which only change `state.action`) never rebuild Home.
     return BlocBuilder<DashboardBloc, DashboardState>(
       buildWhen:
           (previous, current) =>
               previous.hasData != current.hasData ||
-              previous.status != current.status ||
+              (previous.status == DashboardStatus.failure) !=
+                  (current.status == DashboardStatus.failure) ||
               previous.loadError != current.loadError,
       builder: (context, state) {
         if (!state.hasData) {
           return CupertinoPageScaffold(
             backgroundColor: AppColors.eggWhite,
-            child: Center(
-              child:
-                  state.status == DashboardStatus.failure
-                      ? _LoadError(message: state.loadError)
-                      : const CupertinoActivityIndicator(),
-            ),
+            child:
+                state.status == DashboardStatus.failure
+                    ? ErrorRetry(
+                      message: state.loadError ?? "Couldn't load your data.",
+                      onRetry: () => _retry(context),
+                    )
+                    : const Center(child: CupertinoActivityIndicator()),
           );
         }
+        // SafeArea keeps scrolled content out from under the transparent
+        // status bar (it clips there instead of drawing over the clock).
         return CupertinoPageScaffold(
           backgroundColor: AppColors.eggWhite,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            slivers: [
-              CupertinoSliverRefreshControl(onRefresh: () => _refresh(context)),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 20.w,
-                    vertical: (kToolbarHeight * 0.75).h,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (state.status == DashboardStatus.failure)
-                        Padding(
-                          padding: EdgeInsets.only(bottom: 10.h),
-                          child: _LoadError(message: state.loadError),
+          child: SafeArea(
+            bottom: false,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              slivers: [
+                CupertinoSliverRefreshControl(
+                  onRefresh: () => _refresh(context),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    // The SafeArea already clears the status bar.
+                    padding: EdgeInsets.fromLTRB(
+                      20.w,
+                      12.h,
+                      20.w,
+                      (kToolbarHeight * 0.75).h,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (state.status == DashboardStatus.failure)
+                          Padding(
+                            padding: EdgeInsets.only(bottom: 10.h),
+                            child: ErrorRetry(
+                              message:
+                                  state.loadError ??
+                                  "Couldn't refresh your data.",
+                              onRetry: () => _retry(context),
+                            ),
+                          ),
+                        _Header(now: _now),
+                        SizedBox(height: 10.h),
+                        _BalanceCard(now: _now),
+                        SizedBox(height: 10.h),
+                        _SectionTitle(
+                          title: 'Your incomes',
+                          onSeeAll:
+                              () => switchTab(context, AppTab.transactions),
                         ),
-                      BlocSelector<DashboardBloc, DashboardState, String>(
-                        selector: (state) => state.user?.fullName ?? '',
-                        builder:
-                            (context, name) => Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
+                        _IncomeCarousel(now: _now),
+                        SizedBox(height: 10.h),
+                        _SectionTitle(
+                          title: 'Your expense chart',
+                          onSeeAll: () => switchTab(context, AppTab.statistics),
+                        ),
+                        // The real chart lands with Statistics (Phase 5); until
+                        // then Home shows no made-up figures.
+                        EmptyState(
+                          key: const ValueKey('home-chart-placeholder'),
+                          icon: CupertinoIcons.chart_bar_alt_fill,
+                          title: 'Spending chart coming soon',
+                          message: 'Your spending by month will show up here.',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  static void _retry(BuildContext context) =>
+      context.read<DashboardBloc>().add(const DashboardRefreshed());
+
+  Future<void> _refresh(BuildContext context) async {
+    final bloc = context.read<DashboardBloc>();
+    final done = bloc.stream.firstWhere((state) => !state.isLoading);
+    bloc.add(const DashboardRefreshed());
+    try {
+      await done.timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      // Stop the spinner; the bloc still reports the result when it lands.
+    } on StateError {
+      // The bloc closed before the refresh finished.
+    }
+  }
+}
+
+/// Avatar, name and time-of-day greeting. Tapping the avatar or name opens
+/// Profile inside the Home tab's navigator.
+class _Header extends StatelessWidget {
+  final DateTime Function() now;
+
+  const _Header({required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    return MinuteTicker(
+      builder:
+          (context) => BlocSelector<
+            DashboardBloc,
+            DashboardState,
+            ({String name, String? firstName})
+          >(
+            selector:
+                (state) => (
+                  name: state.user?.fullName ?? '',
+                  firstName: state.user?.firstName,
+                ),
+            builder: (context, user) {
+              final current = now();
+              final day = isDaytime(current);
+              return Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap:
+                          () => Navigator.push(
+                            context,
+                            CupertinoPageRoute(
+                              builder: (context) => const ProfileScreen(),
+                            ),
+                          ),
+                      child: Row(
+                        children: [
+                          // avatarUrl: avatars are stored as a bucket path; the
+                          // public URL is resolved once avatar upload lands.
+                          UserAvatar(firstName: user.firstName, size: 48.r),
+                          SizedBox(width: 10.w),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                GestureDetector(
-                                  child: Container(
-                                    color: CupertinoColors.transparent,
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          padding: EdgeInsets.all(12.r),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.purple,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Text(
-                                            name.isNotEmpty
-                                                ? name[0].toUpperCase()
-                                                : '?',
-                                            style: TextStyle(
-                                              color: AppColors.white,
-                                              fontSize: 20.sp,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(width: 10.w),
-                                        Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              name.isNotEmpty
-                                                  ? name
-                                                  : 'Welcome',
-                                              style: TextStyle(
-                                                color: AppColors.black,
-                                                fontSize: 15.sp,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                            Text(
-                                              'Welcome Back!',
-                                              style: TextStyle(
-                                                color: AppColors.grey,
-                                                fontSize: 12.sp,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
+                                Text(
+                                  user.name.isNotEmpty ? user.name : 'Welcome',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.black,
+                                    fontSize: 15.sp,
+                                    fontWeight: FontWeight.w700,
                                   ),
-                                  onTap:
-                                      () => Navigator.push(
-                                        context,
-                                        CupertinoPageRoute(
-                                          builder: (context) => ProfileScreen(),
-                                        ),
-                                      ),
                                 ),
-                                Spacer(),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: AppColors.lightGreyish.withValues(
-                                      alpha: 0.5,
-                                    ),
-                                    border: Border.all(
-                                      color: AppColors.offWhite,
-                                    ),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(8.r),
-                                    child: SvgPicture.asset(
-                                      'assets/icons/Sun.svg',
-                                    ),
+                                Text(
+                                  greetingFor(current),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.grey,
+                                    fontSize: 12.sp,
                                   ),
                                 ),
                               ],
                             ),
-                      ),
-                      SizedBox(height: 10.h),
-                      BlocSelector<
-                        DashboardBloc,
-                        DashboardState,
-                        ({double balance, double income, double spending})
-                      >(
-                        selector:
-                            (state) => (
-                              balance: state.totalBalance,
-                              income: state.totalIncome,
-                              spending: state.totalSpending,
-                            ),
-                        builder:
-                            (context, totals) => GradientCard(
-                              height: 240.h,
-                              padding: EdgeInsets.all(20.r),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Total Balance',
-                                    style: TextStyle(
-                                      color: AppColors.offWhite,
-                                      fontSize: 20.sp,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Rs.${totals.balance}',
-                                    style: TextStyle(
-                                      color: AppColors.offWhite,
-                                      fontSize: 45.sp,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  SizedBox(height: 20.h),
-                                  Container(
-                                    padding: EdgeInsets.symmetric(
-                                      vertical: 15.h,
-                                      horizontal: 30.w,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.white.withValues(
-                                        alpha: 0.4,
-                                      ),
-                                      border: Border.all(
-                                        color: AppColors.white.withValues(
-                                          alpha: 0.1,
-                                        ),
-                                      ),
-                                      borderRadius: BorderRadius.circular(22.r),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              'Income',
-                                              style: TextStyle(
-                                                color: AppColors.white,
-                                                fontSize: 12.sp,
-                                              ),
-                                            ),
-                                            Text(
-                                              '+${totals.income}',
-                                              style: TextStyle(
-                                                color: AppColors.lightGreen,
-                                                fontSize: 20.sp,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        SizedBox(
-                                          width: 35.w,
-                                          height: 35.h,
-                                          child: VerticalDivider(
-                                            color: AppColors.white,
-                                            thickness: 1,
-                                          ),
-                                        ),
-                                        Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              'Spendings',
-                                              style: TextStyle(
-                                                color: AppColors.white,
-                                                fontSize: 12.sp,
-                                              ),
-                                            ),
-                                            Text(
-                                              '-${totals.spending}',
-                                              style: TextStyle(
-                                                color: AppColors.white,
-                                                fontSize: 20.sp,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                      ),
-                      SizedBox(height: 10.h),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Your incomes',
-                            style: TextStyle(
-                              color: AppColors.black,
-                              fontSize: 15.sp,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          CupertinoButton(
-                            padding: EdgeInsets.zero,
-                            child: Text(
-                              'See all',
-                              style: TextStyle(
-                                color: AppColors.purple,
-                                fontSize: 12.sp,
-                              ),
-                            ),
-                            onPressed:
-                                () => switchTab(context, AppTab.transactions),
                           ),
                         ],
                       ),
-                      SizedBox(
-                        height: 160.h,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: incomes.length,
-                          padding: EdgeInsets.symmetric(vertical: 10.h),
-                          itemBuilder: (context, index) {
-                            return Padding(
-                              padding: EdgeInsets.only(right: 20.w),
-                              child: IncomeCardPreview(
-                                title: incomes[index]['title']!,
-                                icon: incomes[index]['icon']!,
-                                amount: incomes[index]['amount']!,
-                                time: incomes[index]['time']!,
-                                height: 140.h,
-                                width: 140.w,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      SizedBox(height: 10.h),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Your expense chart',
-                            style: TextStyle(
-                              color: AppColors.black,
-                              fontSize: 15.sp,
-                              fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(width: 10.w),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.lightGreyish.withValues(alpha: 0.5),
+                      border: Border.all(color: AppColors.offWhite),
+                      shape: BoxShape.circle,
+                    ),
+                    padding: EdgeInsets.all(8.r),
+                    child:
+                        day
+                            ? SvgPicture.asset(
+                              AppAssets.sun,
+                              key: const ValueKey('greeting-sun'),
+                              width: 24.r,
+                              height: 24.r,
+                            )
+                            : Icon(
+                              CupertinoIcons.moon,
+                              key: const ValueKey('greeting-moon'),
+                              size: 24.r,
+                              color: AppColors.darkBlue,
                             ),
-                          ),
-                          CupertinoButton(
-                            padding: EdgeInsets.zero,
-                            child: Text(
-                              'See all',
-                              style: TextStyle(
-                                color: AppColors.purple,
-                                fontSize: 12.sp,
-                              ),
-                            ),
-                            onPressed:
-                                () => switchTab(context, AppTab.statistics),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 10.h),
-                      ExpenseChart(),
-                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+    );
+  }
+}
+
+typedef _Totals =
+    ({
+      double balance,
+      double monthIncome,
+      double monthSpending,
+      double saved,
+      String currency,
+    });
+
+/// Total Balance (all-time income minus spending), this month's income and
+/// spending, and the total saved across goals.
+class _BalanceCard extends StatelessWidget {
+  final DateTime Function() now;
+
+  const _BalanceCard({required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<DashboardBloc, DashboardState, _Totals>(
+      selector: (state) {
+        final current = now();
+        return (
+          balance: state.totalBalance,
+          monthIncome: state.monthIncomeAt(current),
+          monthSpending: state.monthSpendingAt(current),
+          saved: state.totalSaved,
+          currency: _currencyOf(state),
+        );
+      },
+      builder: (context, t) {
+        TextStyle label() => TextStyle(color: AppColors.white, fontSize: 12.sp);
+        return GradientCard(
+          height: 270.h,
+          padding: EdgeInsets.all(20.r),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Total Balance',
+                style: TextStyle(color: AppColors.offWhite, fontSize: 20.sp),
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  formatMoney(t.balance, currency: t.currency),
+                  key: const ValueKey('home-total-balance'),
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: AppColors.offWhite,
+                    fontSize: 45.sp,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
+              ),
+              SizedBox(height: 12.h),
+              Container(
+                padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 20.w),
+                decoration: BoxDecoration(
+                  color: AppColors.white.withValues(alpha: 0.4),
+                  border: Border.all(
+                    color: AppColors.white.withValues(alpha: 0.1),
+                  ),
+                  borderRadius: BorderRadius.circular(22.r),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'This month',
+                      style: TextStyle(
+                        color: AppColors.white,
+                        fontSize: 11.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(height: 4.h),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _Figure(
+                            label: 'Income',
+                            labelStyle: label(),
+                            value: formatMoney(
+                              t.monthIncome,
+                              currency: t.currency,
+                              signed: true,
+                            ),
+                            valueKey: const ValueKey('home-month-income'),
+                            color: AppColors.lightGreen,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 25.w,
+                          height: 35.h,
+                          child: VerticalDivider(
+                            color: AppColors.white,
+                            thickness: 1,
+                          ),
+                        ),
+                        Expanded(
+                          child: _Figure(
+                            label: 'Spendings',
+                            labelStyle: label(),
+                            value: formatMoney(
+                              -t.monthSpending,
+                              currency: t.currency,
+                            ),
+                            valueKey: const ValueKey('home-month-spending'),
+                            color: AppColors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: 10.h),
+              Row(
+                children: [
+                  SvgPicture.asset(
+                    AppAssets.savings,
+                    width: 16.r,
+                    height: 16.r,
+                    colorFilter: ColorFilter.mode(
+                      AppColors.offWhite,
+                      BlendMode.srcIn,
+                    ),
+                  ),
+                  SizedBox(width: 6.w),
+                  Text('Total saved ', style: label()),
+                  Expanded(
+                    child: Text(
+                      formatMoney(t.saved, currency: t.currency),
+                      key: const ValueKey('home-total-saved'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.white,
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -366,40 +418,201 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
   }
-
-  Future<void> _refresh(BuildContext context) async {
-    final bloc = context.read<DashboardBloc>();
-    bloc.add(const DashboardRefreshed());
-    await bloc.stream.firstWhere((state) => !state.isLoading);
-  }
 }
 
-/// Inline fetch error with a Retry button (no modal for fetches).
-class _LoadError extends StatelessWidget {
-  final String? message;
+class _Figure extends StatelessWidget {
+  final String label;
+  final TextStyle labelStyle;
+  final String value;
+  final Key valueKey;
+  final Color color;
 
-  const _LoadError({this.message});
+  const _Figure({
+    required this.label,
+    required this.labelStyle,
+    required this.value,
+    required this.valueKey,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          message ?? "Couldn't load your data.",
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.grey, fontSize: 14.sp),
-        ),
-        CupertinoButton(
+        Text(label, style: labelStyle),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
           child: Text(
-            'Retry',
-            style: TextStyle(color: AppColors.purple, fontSize: 14.sp),
+            value,
+            key: valueKey,
+            maxLines: 1,
+            style: TextStyle(color: color, fontSize: 18.sp),
           ),
-          onPressed:
-              () =>
-                  context.read<DashboardBloc>().add(const DashboardRefreshed()),
         ),
       ],
     );
   }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String title;
+  final VoidCallback onSeeAll;
+
+  const _SectionTitle({required this.title, required this.onSeeAll});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: AppColors.black,
+            fontSize: 15.sp,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: onSeeAll,
+          child: Text(
+            'See all',
+            style: TextStyle(color: AppColors.purple, fontSize: 12.sp),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The 5 most recent incomes, or an empty state when there are none.
+class _IncomeCarousel extends StatelessWidget {
+  static const int count = 5;
+
+  final DateTime Function() now;
+
+  const _IncomeCarousel({required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    // `state.incomes` keeps its identity until the list changes, so this
+    // only rebuilds when incomes (or the currency) change, plus once a
+    // minute for the relative times.
+    return MinuteTicker(
+      builder:
+          (context) => BlocSelector<
+            DashboardBloc,
+            DashboardState,
+            ({List<IncomeEntity> incomes, String currency})
+          >(
+            selector:
+                (state) => (
+                  incomes: state.incomes,
+                  currency: _currencyOf(state),
+                ),
+            builder: (context, data) {
+              if (data.incomes.isEmpty) {
+                return EmptyState(
+                  key: const ValueKey('home-incomes-empty'),
+                  asset: AppAssets.dollarCircle,
+                  title: 'No incomes yet',
+                  message: 'Incomes you add will show up here.',
+                );
+              }
+              final recent = data.incomes.take(count).toList();
+              final current = now();
+              return SizedBox(
+                height: 160.h,
+                child: ListView.builder(
+                  key: const ValueKey('home-incomes'),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: recent.length,
+                  padding: EdgeInsets.symmetric(vertical: 10.h),
+                  itemBuilder: (context, index) {
+                    final income = recent[index];
+                    return Padding(
+                      padding: EdgeInsets.only(right: 20.w),
+                      child: IncomeCardPreview(
+                        key: ValueKey('home-income-${income.id ?? index}'),
+                        title: income.type.label,
+                        icon: income.type.categoryIcon,
+                        amount: formatMoney(
+                          income.amount,
+                          currency: data.currency,
+                        ),
+                        time: relativeTime(income.date, now: current),
+                        height: 140.h,
+                        width: 140.w,
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+    );
+  }
+}
+
+/// Rebuilds [builder] once a minute and when the app comes back to the
+/// foreground, so time-dependent text (the greeting, "5m ago") stays
+/// current while Home sits open with no data change.
+class MinuteTicker extends StatefulWidget {
+  final WidgetBuilder builder;
+  final Duration period;
+
+  const MinuteTicker({
+    super.key,
+    required this.builder,
+    this.period = const Duration(minutes: 1),
+  });
+
+  @override
+  State<MinuteTicker> createState() => _MinuteTickerState();
+}
+
+class _MinuteTickerState extends State<MinuteTicker>
+    with WidgetsBindingObserver {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _start();
+  }
+
+  void _start() {
+    _timer?.cancel();
+    _timer = Timer.periodic(widget.period, (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant MinuteTicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.period != widget.period) _start();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+      _start();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
 }

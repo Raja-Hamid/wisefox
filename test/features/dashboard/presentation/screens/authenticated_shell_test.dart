@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
 import 'package:wisefox/core/common/widgets/toast.dart';
+import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/session_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
@@ -197,7 +198,7 @@ void main() {
         const ProfileState(status: ProfileStatus.ready, profile: profileEntity),
       );
       await pumpShell(tester, child: const BottomNavBar());
-      await tester.tap(find.text('Welcome Back!'));
+      await tester.tap(find.byType(UserAvatar));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(ProfileScreen), findsOneWidget);

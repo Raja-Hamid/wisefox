@@ -4,6 +4,7 @@ import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/validators.dart';
 import 'package:wisefox/core/common/widgets/custom_text_field.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
+import 'package:wisefox/core/utilities/formatters.dart';
 
 class SavingsBottomSheet extends StatefulWidget {
   final void Function()? onSave;
@@ -26,9 +27,7 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
 
   void _setDeadline(DateTime value) {
     _deadline = DateTime(value.year, value.month, value.day);
-    final d = _deadline!;
-    _deadlineController.text =
-        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    _deadlineController.text = shortDate(_deadline!);
   }
 
   @override

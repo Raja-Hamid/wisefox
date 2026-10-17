@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:wisefox/core/utilities/app_assets.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/main_transactions_screen.dart';
@@ -137,17 +138,11 @@ class _BottomNavBarState extends State<BottomNavBar> {
           border: Border.all(color: CupertinoColors.transparent),
           backgroundColor: AppColors.white,
           items: [
+            BottomNavigationBarItem(icon: _buildIcon(AppAssets.home, 0)),
+            BottomNavigationBarItem(icon: _buildIcon(AppAssets.emptyWallet, 1)),
+            BottomNavigationBarItem(icon: _buildIcon(AppAssets.chartSquare, 2)),
             BottomNavigationBarItem(
-              icon: _buildIcon('assets/icons/Home.svg', 0),
-            ),
-            BottomNavigationBarItem(
-              icon: _buildIcon('assets/icons/Empty-Wallet.svg', 1),
-            ),
-            BottomNavigationBarItem(
-              icon: _buildIcon('assets/icons/Chart-Square.svg', 2),
-            ),
-            BottomNavigationBarItem(
-              icon: _buildIcon('assets/icons/Dollar-Circle.svg', 3),
+              icon: _buildIcon(AppAssets.dollarCircle, 3),
             ),
           ],
         ),

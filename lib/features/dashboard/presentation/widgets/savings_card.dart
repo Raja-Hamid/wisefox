@@ -1,16 +1,18 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
+import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
 
 class SavingsCard extends StatelessWidget {
   final SavingsCategory category;
   final String description;
   final double totalAmount;
   final double savedAmount;
-  final DateTime duration;
+  final DateTime deadline;
+  final String currency;
   final double height;
   const SavingsCard({
     super.key,
@@ -18,23 +20,15 @@ class SavingsCard extends StatelessWidget {
     required this.category,
     required this.totalAmount,
     required this.savedAmount,
-    required this.duration,
+    required this.deadline,
+    this.currency = 'PKR',
     required this.height,
   });
 
-  String _getCategoryIcon(SavingsCategory category) {
-    switch (category) {
-      case SavingsCategory.vehicle:
-        return "assets/icons/vehicle.svg";
-      case SavingsCategory.property:
-        return "assets/icons/property.svg";
-      case SavingsCategory.education:
-        return "assets/icons/education.svg";
-      case SavingsCategory.electronicGadget:
-        return "assets/icons/gadget.svg";
-      case SavingsCategory.other:
-        return "assets/icons/other.svg";
-    }
+  /// Saved / total clamped to 0..1; 0 when the total is 0 or not finite.
+  static double progressOf(double saved, double total) {
+    if (!(total > 0) || !total.isFinite || !saved.isFinite) return 0;
+    return (saved / total).clamp(0.0, 1.0);
   }
 
   @override
@@ -59,31 +53,36 @@ class SavingsCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    description,
-                    style: TextStyle(
-                      color: CupertinoColors.white,
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w600,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: CupertinoColors.white,
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 5.h),
-                  Text(
-                    '$duration',
-                    style: TextStyle(
-                      color: CupertinoColors.white,
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w500,
+                    SizedBox(height: 5.h),
+                    Text(
+                      shortDate(deadline),
+                      style: TextStyle(
+                        color: CupertinoColors.white,
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              SizedBox(width: 10.w),
               Container(
-                height: 40.h,
-                width: 40.w,
+                height: 40.r,
+                width: 40.r,
                 decoration: BoxDecoration(
                   color: AppColors.lightGreen.withValues(alpha: 0.19),
                   border: Border.all(
@@ -93,12 +92,9 @@ class SavingsCard extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: EdgeInsets.all(8.r),
-                  child: SvgPicture.asset(
-                    _getCategoryIcon(category),
-                    colorFilter: ColorFilter.mode(
-                      AppColors.lightGreen,
-                      BlendMode.srcIn,
-                    ),
+                  child: category.categoryIcon.build(
+                    size: 22.r,
+                    color: AppColors.lightGreen,
                   ),
                 ),
               ),
@@ -108,20 +104,31 @@ class SavingsCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Rs. $savedAmount',
-                style: TextStyle(
-                  color: CupertinoColors.white,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    formatMoney(savedAmount, currency: currency),
+                    style: TextStyle(
+                      color: CupertinoColors.white,
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
-              Text(
-                'Rs. $totalAmount',
-                style: TextStyle(
-                  color: AppColors.lightGreen,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w600,
+              SizedBox(width: 10.w),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    formatMoney(totalAmount, currency: currency),
+                    style: TextStyle(
+                      color: AppColors.lightGreen,
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -132,7 +139,7 @@ class SavingsCard extends StatelessWidget {
               minHeight: 10.h,
               stopIndicatorRadius: 20.r,
               borderRadius: BorderRadius.circular(20.r),
-              value: savedAmount / totalAmount,
+              value: progressOf(savedAmount, totalAmount),
               valueColor: const AlwaysStoppedAnimation<Color>(
                 Color(0xFFA855F7),
               ),
