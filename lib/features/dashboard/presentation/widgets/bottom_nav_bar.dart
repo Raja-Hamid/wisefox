@@ -8,6 +8,7 @@ import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart
 import 'package:wisefox/features/dashboard/presentation/screens/main_transactions_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/savings_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/statistics_screen.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/statistics_period_scope.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/transactions_segment.dart';
 
 /// The bottom tabs, in tab-bar order.
@@ -64,6 +65,9 @@ class _BottomNavBarState extends State<BottomNavBar> {
     TransactionKind.income,
   );
 
+  /// Lets Home's chart open Statistics on the current week.
+  final StatisticsPeriodRequest _statisticsRequest = StatisticsPeriodRequest();
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +81,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
     _controller.removeListener(_onTabChanged);
     if (_ownsController) _controller.dispose();
     _transactionsSegment.dispose();
+    _statisticsRequest.dispose();
     super.dispose();
   }
 
@@ -127,7 +132,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
       case AppTab.transactions:
         return const MainTransactionsScreen();
       case AppTab.statistics:
-        return StatisticsScreen();
+        return const StatisticsScreen();
       case AppTab.savings:
         return const SavingsScreen();
     }
@@ -137,35 +142,38 @@ class _BottomNavBarState extends State<BottomNavBar> {
   Widget build(BuildContext context) {
     return TabSwitcher(
       controller: _controller,
-      child: TransactionsSegmentScope(
-        notifier: _transactionsSegment,
-        child: CupertinoTabScaffold(
-          controller: _controller,
-          tabBar: CupertinoTabBar(
-            height: kToolbarHeight,
-            onTap: _onTap,
-            border: Border.all(color: CupertinoColors.transparent),
-            backgroundColor: AppColors.white,
-            items: [
-              BottomNavigationBarItem(icon: _buildIcon(AppAssets.home, 0)),
-              BottomNavigationBarItem(
-                icon: _buildIcon(AppAssets.emptyWallet, 1),
-              ),
-              BottomNavigationBarItem(
-                icon: _buildIcon(AppAssets.chartSquare, 2),
-              ),
-              BottomNavigationBarItem(
-                icon: _buildIcon(AppAssets.dollarCircle, 3),
-              ),
-            ],
+      child: StatisticsPeriodScope(
+        request: _statisticsRequest,
+        child: TransactionsSegmentScope(
+          notifier: _transactionsSegment,
+          child: CupertinoTabScaffold(
+            controller: _controller,
+            tabBar: CupertinoTabBar(
+              height: kToolbarHeight,
+              onTap: _onTap,
+              border: Border.all(color: CupertinoColors.transparent),
+              backgroundColor: AppColors.white,
+              items: [
+                BottomNavigationBarItem(icon: _buildIcon(AppAssets.home, 0)),
+                BottomNavigationBarItem(
+                  icon: _buildIcon(AppAssets.emptyWallet, 1),
+                ),
+                BottomNavigationBarItem(
+                  icon: _buildIcon(AppAssets.chartSquare, 2),
+                ),
+                BottomNavigationBarItem(
+                  icon: _buildIcon(AppAssets.dollarCircle, 3),
+                ),
+              ],
+            ),
+            tabBuilder: (context, index) {
+              final tab = AppTab.values[index];
+              return CupertinoTabView(
+                navigatorKey: _tabNavigators[index],
+                builder: (context) => _tabRoot(tab),
+              );
+            },
           ),
-          tabBuilder: (context, index) {
-            final tab = AppTab.values[index];
-            return CupertinoTabView(
-              navigatorKey: _tabNavigators[index],
-              builder: (context) => _tabRoot(tab),
-            );
-          },
         ),
       ),
     );

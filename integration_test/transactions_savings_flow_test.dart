@@ -66,14 +66,6 @@ void main() {
 
   testWidgets('demo: income add/edit/delete, spending, contribute and '
       'withdraw on a goal', (tester) async {
-    // Overflow reports from the Statistics tab's mock charts (Phase 5).
-    final original = FlutterError.onError;
-    FlutterError.onError = (details) {
-      if (details.exceptionAsString().contains('overflowed')) return;
-      original?.call(details);
-    };
-    addTearDown(() => FlutterError.onError = original);
-
     app.main();
     await pumpUntil(
       tester,

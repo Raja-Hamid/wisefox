@@ -133,9 +133,7 @@ Future<void> init({SupabaseClient? client}) async {
     ),
   );
   // One per goal detail screen (SavingDetailScreen.route).
-  di.registerFactory(
-    () => ContributionsCubit(fetchContributionsUseCase: di()),
-  );
+  di.registerFactory(() => ContributionsCubit(fetchContributionsUseCase: di()));
 
   // PROFILE INJECTIONS
   di.registerLazySingleton<ProfileRemoteDataSource>(

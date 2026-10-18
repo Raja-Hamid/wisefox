@@ -22,22 +22,6 @@ import '../../../../helpers/pump_app.dart';
 class MockDashboardBloc extends MockBloc<DashboardEvent, DashboardState>
     implements DashboardBloc {}
 
-/// Runs [body] while ignoring RenderFlex overflow reports. The test font is
-/// wider than the real one and Home's ExpenseChart placeholder (Phase 5)
-/// has a fixed-width row.
-Future<void> ignoringOverflow(Future<void> Function() body) async {
-  final original = FlutterError.onError;
-  FlutterError.onError = (details) {
-    if (details.exceptionAsString().contains('overflowed')) return;
-    original?.call(details);
-  };
-  try {
-    await body();
-  } finally {
-    FlutterError.onError = original;
-  }
-}
-
 void main() {
   late MockDashboardBloc bloc;
 
@@ -90,12 +74,10 @@ void main() {
           user: UserEntity(id: 'u-1'),
         ),
       );
-      await ignoringOverflow(() async {
-        await pump(tester, const HomeScreen());
-        expect(find.text('?'), findsOneWidget);
-        expect(find.text('Welcome'), findsOneWidget);
-        expect(find.text('Total Balance'), findsOneWidget);
-      });
+      await pump(tester, const HomeScreen());
+      expect(find.text('?'), findsOneWidget);
+      expect(find.text('Welcome'), findsOneWidget);
+      expect(find.text('Total Balance'), findsOneWidget);
     });
   });
 

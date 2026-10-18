@@ -51,14 +51,6 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('add, edit and delete a spending and an income', (tester) async {
-    // Overflow reports from the Statistics tab's mock charts (Phase 5).
-    final original = FlutterError.onError;
-    FlutterError.onError = (details) {
-      if (details.exceptionAsString().contains('overflowed')) return;
-      original?.call(details);
-    };
-    addTearDown(() => FlutterError.onError = original);
-
     app.main();
     await pumpUntil(
       tester,

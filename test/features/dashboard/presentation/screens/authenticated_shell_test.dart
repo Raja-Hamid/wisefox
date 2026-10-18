@@ -9,12 +9,16 @@ import 'package:wisefox/core/common/entities/user_entity.dart';
 import 'package:wisefox/core/common/widgets/toast.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/session_bloc.dart';
+import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
+import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
+import 'package:wisefox/features/dashboard/domain/services/finance_aggregator.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/authenticated_shell.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/main_transactions_screen.dart';
+import 'package:wisefox/features/dashboard/presentation/screens/statistics_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/bottom_nav_bar.dart';
 import 'package:wisefox/features/profile/domain/entities/profile_entity.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
@@ -33,22 +37,10 @@ class _MockProfileBloc extends MockBloc<ProfileEvent, ProfileState>
 class _MockSessionBloc extends MockBloc<SessionEvent, SessionState>
     implements SessionBloc {}
 
-/// Ignores RenderFlex overflow reports (wider test font, fixed-size cards;
-/// their layout is Phase 3 work).
-void shellTest(String description, Future<void> Function(WidgetTester) body) {
-  testWidgets(description, (tester) async {
-    final original = FlutterError.onError;
-    FlutterError.onError = (details) {
-      if (details.exceptionAsString().contains('overflowed')) return;
-      original?.call(details);
-    };
-    try {
-      await body(tester);
-    } finally {
-      FlutterError.onError = original;
-    }
-  });
-}
+/// The shell's tests. Every tab lays out at the test font's width, so any
+/// RenderFlex overflow fails the test.
+void shellTest(String description, Future<void> Function(WidgetTester) body) =>
+    testWidgets(description, body);
 
 void main() {
   late _MockDashboardBloc dashboard;
@@ -190,6 +182,100 @@ void main() {
         find.byType(MainTransactionsScreen, skipOffstage: false),
         findsOneWidget,
       );
+    });
+
+    shellTest("Home's chart See all opens Statistics on this week, and every "
+        'section lays out without overflow', (tester) async {
+      // Entries dated now, so this week, month and year all have data and
+      // Statistics draws every chart, the donut and the rate cards.
+      final now = DateTime.now();
+      whenListen(
+        dashboard,
+        const Stream<DashboardState>.empty(),
+        initialState: DashboardState(
+          status: DashboardStatus.ready,
+          user: dashboardReady.user,
+          incomes: [
+            for (final (i, type) in IncomeType.values.indexed)
+              IncomeEntity(
+                id: 'i-$i',
+                type: type,
+                amount: 98765.43 - i * 1000,
+                date: now,
+              ),
+          ],
+          spendings: [
+            for (final (i, category) in SpendingCategory.values.indexed)
+              SpendingEntity(
+                id: 's-$i',
+                category: category,
+                description: 'Something with a long description $i',
+                amount: 12345.67 + i * 1000,
+                date: now,
+              ),
+          ],
+        ),
+      );
+      final controller = CupertinoTabController();
+      addTearDown(controller.dispose);
+      await pumpShell(tester, child: BottomNavBar(controller: controller));
+      final seeAll = find.byKey(const ValueKey('home-chart-see-all'));
+      await tester.ensureVisible(seeAll);
+      await tester.pumpAndSettle();
+      await tester.tap(seeAll);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(controller.index, AppTab.statistics.index);
+      final stats = find.byType(StatisticsScreen);
+      expect(stats, findsOneWidget);
+      Finder inStats(String key) =>
+          find.descendant(of: stats, matching: find.byKey(ValueKey(key)));
+      expect(
+        tester.widget<Text>(inStats('stats-period-label')).data,
+        StatsPeriod.containing(StatsPeriodKind.week, now).label,
+      );
+      // Home's chart and the Week view show the same total.
+      expect(
+        tester.widget<Text>(inStats('expense-chart-total')).data,
+        'Rs. 71,728.35',
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: find.byKey(
+                  const ValueKey('home-expense-chart'),
+                  skipOffstage: false,
+                ),
+                matching: find.byKey(
+                  const ValueKey('expense-chart-total'),
+                  skipOffstage: false,
+                ),
+              ),
+            )
+            .data,
+        'Rs. 71,728.35',
+      );
+      for (final key in [
+        'spending-donut',
+        'income-source-salary',
+        'incomes-more',
+        'stats-rate-largest',
+        'stats-rate-smallest',
+        'stats-rate-savings',
+      ]) {
+        await tester.scrollUntilVisible(
+          inStats(key),
+          200,
+          scrollable:
+              find
+                  .descendant(of: stats, matching: find.byType(Scrollable))
+                  .first,
+        );
+        await tester.pump();
+        expect(inStats(key), findsOneWidget, reason: key);
+      }
+      expect(tester.takeException(), isNull);
     });
 
     shellTest('Profile opens inside the Home tab, keeps the tab bar and '

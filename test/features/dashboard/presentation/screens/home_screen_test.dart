@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,14 +9,18 @@ import 'package:mocktail/mocktail.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
+import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
+import 'package:wisefox/features/dashboard/domain/services/finance_aggregator.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/bottom_nav_bar.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/income_card_preview.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/statistics_period_scope.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
@@ -33,8 +38,7 @@ class MockProfileBloc extends MockBloc<ProfileEvent, ProfileState>
 final DateTime morning = DateTime(2026, 3, 15, 10, 30);
 final DateTime night = DateTime(2026, 3, 15, 22, 15);
 
-/// Home's tests. Home no longer renders the ExpenseChart placeholder, so
-/// any RenderFlex overflow fails the test.
+/// Home's tests. Any RenderFlex overflow fails the test.
 void testHome(String description, WidgetTesterCallback body) =>
     testWidgets(description, body);
 
@@ -364,16 +368,124 @@ void main() {
     });
   });
 
-  testHome('shows a chart placeholder instead of made-up figures', (
-    tester,
-  ) async {
-    when(() => bloc.state).thenReturn(ready());
-    await pump(tester);
-    expect(
-      find.byKey(const ValueKey('home-chart-placeholder')),
-      findsOneWidget,
+  group('expense chart', () {
+    SpendingEntity spent(String id, double amount, DateTime date) =>
+        SpendingEntity(
+          id: id,
+          category: SpendingCategory.food,
+          description: 'Lunch',
+          amount: amount,
+          date: date,
+        );
+
+    testHome('shows this week Monday to Sunday, today in green', (
+      tester,
+    ) async {
+      when(() => bloc.state).thenReturn(
+        ready(
+          spendings: [
+            spent('s-1', 300, DateTime(2026, 3, 15, 9)), // today (Sun)
+            spent('s-2', 200, DateTime(2026, 3, 15, 8)),
+            spent('s-3', 800, DateTime(2026, 3, 11, 13)), // Wed
+            spent('s-4', 999, DateTime(2026, 3, 8, 23, 59)), // last week
+          ],
+        ),
+      );
+      await pump(tester);
+      await tester.pumpAndSettle();
+      final chart = find.descendant(
+        of: find.byKey(const ValueKey('home-expense-chart')),
+        matching: find.byType(BarChart),
+      );
+      expect(chart, findsOneWidget);
+      final groups = tester.widget<BarChart>(chart).data.barGroups;
+      expect(groups, hasLength(7));
+      final amounts = [for (final g in groups) g.barRods.single.toY];
+      expect(amounts, [0, 0, 800, 0, 0, 0, 500]);
+      final colors = [for (final g in groups) g.barRods.single.color];
+      expect(colors.last, AppColors.lightGreen);
+      expect(colors.take(6).every((c) => c == AppColors.white), isTrue);
+      expect(find.text('Spent this week'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chart-label-6')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('chart-label-6'))).data,
+        'Sun',
+      );
+      expect(find.text('Rs. 1,300'), findsOneWidget);
+      expect(find.text('Rs. 3,280.00'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('home-chart-placeholder')),
+        findsNothing,
+      );
+    });
+
+    testHome(
+      'midweek, today is highlighted and the rest of the week is empty',
+      (tester) async {
+        when(() => bloc.state).thenReturn(
+          ready(
+            spendings: [
+              spent('s-1', 300, DateTime(2026, 3, 11, 9)), // Wed (today)
+              spent('s-2', 200, DateTime(2026, 3, 9, 8)), // Mon
+            ],
+          ),
+        );
+        await pump(tester, now: DateTime(2026, 3, 11, 18));
+        await tester.pumpAndSettle();
+        final chart = find.descendant(
+          of: find.byKey(const ValueKey('home-expense-chart')),
+          matching: find.byType(BarChart),
+        );
+        final groups = tester.widget<BarChart>(chart).data.barGroups;
+        expect(
+          [for (final g in groups) g.barRods.single.toY],
+          [
+            200, 0, 300, 0, 0, 0, 0, //
+          ],
+        );
+        expect(groups[2].barRods.single.color, AppColors.lightGreen);
+        expect(groups.last.barRods.single.color, AppColors.white);
+      },
     );
-    expect(find.text('Rs. 3,280.00'), findsNothing);
+
+    testHome('an empty week says so under the total', (tester) async {
+      when(() => bloc.state).thenReturn(ready(spendings: const []));
+      await pump(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('No spending this week yet'), findsOneWidget);
+    });
+
+    testHome('See all switches to the Statistics tab on the current week', (
+      tester,
+    ) async {
+      when(() => bloc.state).thenReturn(ready());
+      final controller = CupertinoTabController();
+      addTearDown(controller.dispose);
+      tester.view.physicalSize = const Size(393 * 3, 873 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final request = StatisticsPeriodRequest();
+      addTearDown(request.dispose);
+      await tester.pumpApp(
+        TabSwitcher(
+          controller: controller,
+          child: StatisticsPeriodScope(
+            request: request,
+            child: HomeScreen(clock: () => morning),
+          ),
+        ),
+        blocs: [
+          BlocProvider<DashboardBloc>.value(value: bloc),
+          BlocProvider<ProfileBloc>.value(value: profileBloc),
+        ],
+      );
+      final seeAll = find.byKey(const ValueKey('home-chart-see-all'));
+      await tester.ensureVisible(seeAll);
+      await tester.pumpAndSettle();
+      await tester.tap(seeAll);
+      expect(controller.index, AppTab.statistics.index);
+      expect(request.take(), StatsPeriodKind.week);
+    });
   });
 
   testHome('greeting and relative times follow the clock with no data '

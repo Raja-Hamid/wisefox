@@ -13,11 +13,13 @@ import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
+import 'package:wisefox/features/dashboard/domain/services/finance_aggregator.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/bottom_nav_bar.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/expense_chart.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/statistics_period_scope.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/gradient_card.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/income_card_preview.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/transactions_segment.dart';
@@ -139,16 +141,12 @@ class HomeScreen extends StatelessWidget {
                         SizedBox(height: 10.h),
                         _SectionTitle(
                           title: 'Your expense chart',
-                          onSeeAll: () => switchTab(context, AppTab.statistics),
+                          seeAllKey: const ValueKey('home-chart-see-all'),
+                          onSeeAll:
+                              () =>
+                                  showStatistics(context, StatsPeriodKind.week),
                         ),
-                        // The real chart lands with Statistics (Phase 5); until
-                        // then Home shows no made-up figures.
-                        EmptyState(
-                          key: const ValueKey('home-chart-placeholder'),
-                          icon: CupertinoIcons.chart_bar_alt_fill,
-                          title: 'Spending chart coming soon',
-                          message: 'Your spending by month will show up here.',
-                        ),
+                        _WeekChart(now: _now),
                       ],
                     ),
                   ),
@@ -726,6 +724,49 @@ class _SpendingRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Spending per day of this calendar week (Monday to Sunday, today in
+/// green), with the same chart and buckets as the Statistics Week view, so
+/// its "See all" lands on matching figures.
+class _WeekChart extends StatelessWidget {
+  final DateTime Function() now;
+
+  const _WeekChart({required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    // The ticker moves the window on at midnight.
+    return MinuteTicker(
+      builder:
+          (context) => BlocSelector<
+            DashboardBloc,
+            DashboardState,
+            ({List<SpendingEntity> spendings, String currency})
+          >(
+            selector:
+                (state) => (
+                  spendings: state.spendings,
+                  currency: _currencyOf(state),
+                ),
+            builder: (context, data) {
+              final today = now();
+              final week = StatsPeriod.containing(StatsPeriodKind.week, today);
+              final buckets = spendingBuckets(data.spendings, week);
+              final highlight = buckets.indexWhere((b) => b.contains(today));
+              return ExpenseChart(
+                key: const ValueKey('home-expense-chart'),
+                buckets: buckets,
+                currency: data.currency,
+                title: 'Spent this week',
+                highlightIndex: highlight < 0 ? null : highlight,
+                emptyCaption: 'No spending this week yet',
+                chartHeight: 130.h,
+              );
+            },
+          ),
     );
   }
 }

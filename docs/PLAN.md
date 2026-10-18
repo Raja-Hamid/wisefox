@@ -364,7 +364,7 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
   - Sections in order: Overview, then spending chart, by category, income sources, rates.
   - Empty state and pull-to-refresh.
   - The hardcoded `expenses` map is deleted.
-- **Home** shows the last 7 days of spending with the same chart, replacing the Phase 3 placeholder (`home-chart-placeholder`); "See all" switches to Statistics.
+- **Home** shows the last 7 days of spending with the same chart, replacing the Phase 3 placeholder (`home-chart-placeholder`); "See all" switches to Statistics. (Changed in review: this calendar week, see Review fixes.)
 
 **Done when**
 - `finance_aggregator_test.dart` covers:
@@ -377,6 +377,24 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
   - savings rate with zero income
 - A widget test checks the chart draws N bars and the tallest one matches the maximum.
 - With seed data, the year view matches a per-month `sum(amount)` query run in Studio.
+
+**Status:** done (not yet committed). `flutter analyze` clean, `flutter test` green (781 passed after the review fixes, 6 skipped: the integration-tagged live tests), the live `-t integration` suite green, and on the Android emulator (AVD Pixel_7a) the new `statistics_flow_test` plus `session_flow_test`, `transactions_flow_test` and `transactions_savings_flow_test` pass, each after a `supabase db reset`. `fl_chart` 1.2.0 is added; the aggregator is plain functions, so DI is unchanged.
+- **Year view vs SQL:** the new live test `test/integration/statistics_year_test.dart` checks the aggregator's year buckets against the demo user's rows summed by local month and against `psql` (`date_trunc('month', date at time zone 'Asia/Karachi')`). After a reset on 18 Oct 2026, spendings per month were Apr 19,803 · May 71,060 · Jun 67,777 · Jul 63,264 · Aug 73,521 · Sep 60,765 · Oct 36,133, and incomes May 218,500 · Jun 182,000 · Jul 230,500 · Aug 189,000 · Sep 244,500 · Oct 199,000; the app's buckets match each one. `session_flow_test` also compares the on-device year bars with a `spendings` query.
+- **Deviations from the task list:** month buckets are Monday weeks clipped to the month (up to W6); `PeriodSummary` holds `current` and `previous` `PeriodTotals`; the savings rate is a percent and its change is in percentage points; percentages use largest-remainder rounding to 1 dp. The screen's segmented control is the only Week/Month/Year picker (the chart's own pill was dropped in review).
+- No `'Rs.'` literals or raw asset paths remain in `lib/`; the overflow filters for the Statistics tab are gone from every test.
+
+**Review fixes (Phase 5):**
+- **Partial periods:** a period still running is compared with the same days of the one before (`comparisonRange`: 1 - 18 Oct against 1 - 18 Sep, Monday to today against last Monday to that weekday, a year against the same date; clamped to the previous period's end, and Feb 29 against Feb 28). The cards name the range ("▼ -12% vs 1 - 18 Sep 2026", "1 - 18 Sep 2026: Rs. 500"); past periods still compare with the whole previous one ("vs previous month").
+- **Net** is compared as an amount ("▲ +Rs. 56,284 vs previous week", `netDifference`), never as a percent of a negative or sign-flipping figure.
+- **Rounding:** period totals and net are whole cents, so `0.3 - 0.1 - 0.2` is a zero net (not red) and never a tiny divisor. `formatChange` caps at ">+999%".
+- **Rate cards:** no change row when either side is missing (no more "Previous month: Rs. 500" over "Nothing to compare"); expense values are white, the savings rate green (red when negative); "Lowest expense" changes are neutral; the "–" placeholder is small and grey.
+- **Wording:** one style everywhere: "No income in the previous month to compare with", "No expenses in the previous month", "No income in October 2026", "Nothing in October 2026".
+- **Stepper:** stops at the oldest entry's period; "Back to this month/week/year" (`stats-current`) returns in one tap; an open tab follows today into a new day, week or month (`MinuteTicker`, resume) unless the user stepped to a past period.
+- **One picker:** the chart's "Month ▾" pill (which changed the whole screen) is removed; the segmented control is the only picker.
+- **Home's chart** is now this calendar week (Monday to Sunday, "Spent this week") instead of a rolling 7 days, so it matches the Statistics Week view, and its "See all" opens Statistics on the current week (`showStatistics`, `StatisticsPeriodRequest`). This replaces the task list's "last 7 days".
+- **Layout:** legend names take the room their amounts leave (`NameAndAmount`, amounts right-aligned); income share bars have the same track length (fixed percent column); "+N more" shows the rest's amount and share.
+- **Touch:** empty bars show their "Dec · Rs. 0" tooltip (`allowTouchBarBackDraw`), and an all-zero chart says so under the total.
+- **Tests:** the shell test now lays out every Statistics section with data and checks the Week total matches Home's; the year-vs-SQL live test fails with a clear message when the machine's zone can't be told, instead of silently skipping, and no longer re-implements the bucketing; new aggregator tests cover mid-month, month-end clamping, week, year, leap day, first-of-month, cents rounding and `netDifference`.
 
 ## Phase 6 — Settings, avatar, account
 **Goal:** the Settings tile and the camera button stop being stubs, and in-app account deletion meets the store requirement.

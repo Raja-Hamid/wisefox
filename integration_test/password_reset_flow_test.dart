@@ -67,14 +67,6 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('reset code from Mailpit changes the password', (tester) async {
-    // Overflow reports from the ExpenseChart placeholder (Phase 5).
-    final original = FlutterError.onError;
-    FlutterError.onError = (details) {
-      if (details.exceptionAsString().contains('overflowed')) return;
-      original?.call(details);
-    };
-    addTearDown(() => FlutterError.onError = original);
-
     app.main();
     await pumpUntil(
       tester,
