@@ -8,6 +8,7 @@ import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart
 import 'package:wisefox/features/dashboard/presentation/screens/main_transactions_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/savings_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/statistics_screen.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/transactions_segment.dart';
 
 /// The bottom tabs, in tab-bar order.
 enum AppTab { home, transactions, statistics, savings }
@@ -58,6 +59,11 @@ class _BottomNavBarState extends State<BottomNavBar> {
     (_) => GlobalKey<NavigatorState>(),
   );
 
+  /// The Transactions tab's segment, so Home can preselect Spendings.
+  final ValueNotifier<TransactionKind> _transactionsSegment = ValueNotifier(
+    TransactionKind.income,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -70,6 +76,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
   void dispose() {
     _controller.removeListener(_onTabChanged);
     if (_ownsController) _controller.dispose();
+    _transactionsSegment.dispose();
     super.dispose();
   }
 
@@ -118,7 +125,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
       case AppTab.home:
         return const HomeScreen();
       case AppTab.transactions:
-        return MainTransactionsScreen();
+        return const MainTransactionsScreen();
       case AppTab.statistics:
         return StatisticsScreen();
       case AppTab.savings:
@@ -130,29 +137,36 @@ class _BottomNavBarState extends State<BottomNavBar> {
   Widget build(BuildContext context) {
     return TabSwitcher(
       controller: _controller,
-      child: CupertinoTabScaffold(
-        controller: _controller,
-        tabBar: CupertinoTabBar(
-          height: kToolbarHeight,
-          onTap: _onTap,
-          border: Border.all(color: CupertinoColors.transparent),
-          backgroundColor: AppColors.white,
-          items: [
-            BottomNavigationBarItem(icon: _buildIcon(AppAssets.home, 0)),
-            BottomNavigationBarItem(icon: _buildIcon(AppAssets.emptyWallet, 1)),
-            BottomNavigationBarItem(icon: _buildIcon(AppAssets.chartSquare, 2)),
-            BottomNavigationBarItem(
-              icon: _buildIcon(AppAssets.dollarCircle, 3),
-            ),
-          ],
+      child: TransactionsSegmentScope(
+        notifier: _transactionsSegment,
+        child: CupertinoTabScaffold(
+          controller: _controller,
+          tabBar: CupertinoTabBar(
+            height: kToolbarHeight,
+            onTap: _onTap,
+            border: Border.all(color: CupertinoColors.transparent),
+            backgroundColor: AppColors.white,
+            items: [
+              BottomNavigationBarItem(icon: _buildIcon(AppAssets.home, 0)),
+              BottomNavigationBarItem(
+                icon: _buildIcon(AppAssets.emptyWallet, 1),
+              ),
+              BottomNavigationBarItem(
+                icon: _buildIcon(AppAssets.chartSquare, 2),
+              ),
+              BottomNavigationBarItem(
+                icon: _buildIcon(AppAssets.dollarCircle, 3),
+              ),
+            ],
+          ),
+          tabBuilder: (context, index) {
+            final tab = AppTab.values[index];
+            return CupertinoTabView(
+              navigatorKey: _tabNavigators[index],
+              builder: (context) => _tabRoot(tab),
+            );
+          },
         ),
-        tabBuilder: (context, index) {
-          final tab = AppTab.values[index];
-          return CupertinoTabView(
-            navigatorKey: _tabNavigators[index],
-            builder: (context) => _tabRoot(tab),
-          );
-        },
       ),
     );
   }

@@ -1,111 +1,150 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/core/utilities/formatters.dart';
+import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
+import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
 
+/// A grid card on the Transactions tab for one [income]: category icon and
+/// name, the formatted amount and the date. Fills the space it is given.
 class IncomeCard extends StatelessWidget {
-  final String title;
-  final String icon;
-  final String amount;
-  final String time;
-  final double height;
-  final double width;
+  final IncomeEntity income;
+  final String currency;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
   const IncomeCard({
     super.key,
-    required this.title,
-    required this.icon,
-    required this.amount,
-    required this.time,
-    required this.height,
-    required this.width,
+    required this.income,
+    this.currency = 'PKR',
+    this.onTap,
+    this.onLongPress,
   });
+
+  static const Color _green = Color(0xff4EA016);
+  static const Color _lightGreen = Color(0xffA5EA75);
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: height,
-      width: width,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(25.r),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            offset: const Offset(0, 7),
-            blurRadius: 10.r,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(25.r),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 30.0, sigmaY: 30.0),
-          child: Container(
-            padding: EdgeInsets.all(20.r),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xffA5EA75), Color(0xffEFEFEF)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                stops: [0, 0.7],
+    final title = income.type.label;
+    final amount = formatMoney(income.amount, currency: currency);
+    final date = shortDate(income.date);
+    final description = income.description?.trim() ?? '';
+    return Semantics(
+      button: true,
+      label: [
+        title,
+        amount,
+        date,
+        if (description.isNotEmpty) description,
+      ].join(', '),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(25.r),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.15),
+                offset: const Offset(0, 7),
+                blurRadius: 10.r,
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.start,
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(25.r),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 30.0, sigmaY: 30.0),
+              child: Container(
+                padding: EdgeInsets.all(18.r),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [_lightGreen, Color(0xffEFEFEF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    stops: [0, 0.7],
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      height: 30.h,
-                      width: 30.w,
-                      padding: EdgeInsets.all(5.r),
-                      decoration: BoxDecoration(
-                        color: Color(0xffA5EA75).withValues(alpha: 0.50),
-                        border: Border.all(
-                          color: Color(0xff4EA016).withValues(alpha: 0.20),
+                    Row(
+                      children: [
+                        Container(
+                          height: 30.r,
+                          width: 30.r,
+                          padding: EdgeInsets.all(5.r),
+                          decoration: BoxDecoration(
+                            color: _lightGreen.withValues(alpha: 0.50),
+                            border: Border.all(
+                              color: _green.withValues(alpha: 0.20),
+                            ),
+                            shape: BoxShape.circle,
+                          ),
+                          child: income.type.categoryIcon.build(
+                            size: 18.r,
+                            color: _green,
+                          ),
                         ),
-                        shape: BoxShape.circle,
-                      ),
-                      child: SvgPicture.asset(
-                        icon,
-                        colorFilter: ColorFilter.mode(
-                          Color(0xff4EA016),
-                          BlendMode.srcIn,
+                        SizedBox(width: 10.w),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.black,
+                              fontSize: 16.sp,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        amount,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: AppColors.lightBlack,
+                          fontSize: 20.sp,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                    SizedBox(width: 10.w),
+                    SizedBox(height: 8.h),
                     Text(
-                      title,
+                      date,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppColors.black,
-                        fontSize: 16.sp,
+                        color: const Color(0xff767676),
+                        fontSize: 13.sp,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (description.isNotEmpty) ...[
+                      SizedBox(height: 4.h),
+                      Text(
+                        description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.darkGrey,
+                          fontSize: 12.sp,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-                Spacer(),
-                Text(
-                  'Rs. $amount',
-                  style: TextStyle(
-                    color: AppColors.lightBlack,
-                    fontSize: 22.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: 10.h),
-                Text(
-                  time,
-                  style: TextStyle(
-                    color: Color(0xff767676),
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

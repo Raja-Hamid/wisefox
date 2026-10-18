@@ -32,3 +32,27 @@ Future<void> pumpUntil(
     'Timed out waiting for $finder. On screen: $texts. Widgets: $screens',
   );
 }
+
+/// Scrolls [finder] into view and taps it once its position has stopped
+/// moving. On a device the keyboard slides in or out over a few frames and
+/// the form sheets resize with it, so a tap aimed at a position measured
+/// mid-animation can miss.
+Future<void> tapWhenSteady(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  await pumpUntil(tester, finder);
+  final end = DateTime.now().add(timeout);
+  Offset? last;
+  var steady = 0;
+  while (DateTime.now().isBefore(end) && steady < 3) {
+    await tester.ensureVisible(finder);
+    await tester.pump(const Duration(milliseconds: 100));
+    final center = tester.getCenter(finder);
+    steady = center == last ? steady + 1 : 0;
+    last = center;
+  }
+  await tester.tap(finder);
+  await tester.pump(const Duration(milliseconds: 300));
+}

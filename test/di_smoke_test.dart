@@ -30,6 +30,7 @@ import 'package:wisefox/features/dashboard/domain/usecases/update_income_use_cas
 import 'package:wisefox/features/dashboard/domain/usecases/update_saving_use_case.dart';
 import 'package:wisefox/features/dashboard/domain/usecases/update_spending_use_case.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
+import 'package:wisefox/features/dashboard/presentation/cubit/contributions_cubit.dart';
 import 'package:wisefox/features/onboarding/data/onboarding_store.dart';
 import 'package:wisefox/features/profile/data/datasources/profile_remote_data_source.dart';
 import 'package:wisefox/features/profile/domain/repositories/profile_repository.dart';
@@ -105,6 +106,7 @@ void main() {
     'FetchContributionsUseCase': () => di<FetchContributionsUseCase>(),
     'AddContributionUseCase': () => di<AddContributionUseCase>(),
     'DashboardBloc': () => di<DashboardBloc>(),
+    'ContributionsCubit': () => di<ContributionsCubit>(),
     // Profile
     'ProfileRemoteDataSource': () => di<ProfileRemoteDataSource>(),
     'ProfileRepository': () => di<ProfileRepository>(),
@@ -136,5 +138,10 @@ void main() {
     expect(identical(a, b), isFalse);
     a.close();
     b.close();
+    final c = di<ContributionsCubit>();
+    final d = di<ContributionsCubit>();
+    expect(identical(c, d), isFalse);
+    c.close();
+    d.close();
   });
 }

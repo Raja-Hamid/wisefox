@@ -32,6 +32,7 @@ import 'package:wisefox/features/dashboard/domain/usecases/update_income_use_cas
 import 'package:wisefox/features/dashboard/domain/usecases/update_saving_use_case.dart';
 import 'package:wisefox/features/dashboard/domain/usecases/update_spending_use_case.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
+import 'package:wisefox/features/dashboard/presentation/cubit/contributions_cubit.dart';
 import 'package:wisefox/features/onboarding/data/onboarding_store.dart';
 import 'package:wisefox/features/profile/data/datasources/profile_remote_data_source.dart';
 import 'package:wisefox/features/profile/data/repositories/profile_repository_impl.dart';
@@ -130,6 +131,10 @@ Future<void> init({SupabaseClient? client}) async {
       deleteSavingUseCase: di(),
       addContributionUseCase: di(),
     ),
+  );
+  // One per goal detail screen (SavingDetailScreen.route).
+  di.registerFactory(
+    () => ContributionsCubit(fetchContributionsUseCase: di()),
   );
 
   // PROFILE INJECTIONS

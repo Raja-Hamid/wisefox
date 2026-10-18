@@ -348,7 +348,17 @@ void main() {
       );
       expect(updated.savedAmount, 300);
 
-      final contributions = await dsA.getContributions(savingId: id);
+      // The goal's starting saved amount (100) is recorded by the
+      // record_opening_deposit trigger, dated when the goal was created.
+      final all = await dsA.getContributions(savingId: id);
+      final opening = all.where((c) => c.note == 'Opening deposit').toList();
+      expect(opening.map((c) => c.amount), [100]);
+      expect(
+        all.fold<double>(0, (sum, c) => sum + c.amount),
+        updated.savedAmount,
+      );
+      final contributions =
+          all.where((c) => c.note != 'Opening deposit').toList();
       expect(contributions.map((c) => c.amount), [-50.25, 250.25]);
       expect(contributions.last.note, 'Bonus');
       expect(contributions.last.date, DateTime(2026, 10, 1, 12));

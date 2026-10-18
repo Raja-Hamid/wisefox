@@ -12,6 +12,7 @@ import 'package:wisefox/core/utilities/app_assets.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
+import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
@@ -19,6 +20,7 @@ import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dar
 import 'package:wisefox/features/dashboard/presentation/widgets/bottom_nav_bar.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/gradient_card.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/income_card_preview.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/transactions_segment.dart';
 import 'package:wisefox/features/profile/presentation/screens/profile_screen.dart';
 
 /// The user's currency code, defaulting to PKR.
@@ -117,9 +119,23 @@ class HomeScreen extends StatelessWidget {
                         _SectionTitle(
                           title: 'Your incomes',
                           onSeeAll:
-                              () => switchTab(context, AppTab.transactions),
+                              () => showTransactions(
+                                context,
+                                TransactionKind.income,
+                              ),
                         ),
                         _IncomeCarousel(now: _now),
+                        SizedBox(height: 10.h),
+                        _SectionTitle(
+                          title: 'Recent spendings',
+                          seeAllKey: const ValueKey('home-spendings-see-all'),
+                          onSeeAll:
+                              () => showTransactions(
+                                context,
+                                TransactionKind.spending,
+                              ),
+                        ),
+                        _RecentSpendings(now: _now),
                         SizedBox(height: 10.h),
                         _SectionTitle(
                           title: 'Your expense chart',
@@ -459,8 +475,13 @@ class _Figure extends StatelessWidget {
 class _SectionTitle extends StatelessWidget {
   final String title;
   final VoidCallback onSeeAll;
+  final Key? seeAllKey;
 
-  const _SectionTitle({required this.title, required this.onSeeAll});
+  const _SectionTitle({
+    required this.title,
+    required this.onSeeAll,
+    this.seeAllKey,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -476,6 +497,7 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
         CupertinoButton(
+          key: seeAllKey,
           padding: EdgeInsets.zero,
           onPressed: onSeeAll,
           child: Text(
@@ -553,6 +575,157 @@ class _IncomeCarousel extends StatelessWidget {
               );
             },
           ),
+    );
+  }
+}
+
+/// The 3 most recent spendings as rows, or an empty state when there are
+/// none.
+class _RecentSpendings extends StatelessWidget {
+  static const int count = 3;
+
+  final DateTime Function() now;
+
+  const _RecentSpendings({required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    return MinuteTicker(
+      builder:
+          (context) => BlocSelector<
+            DashboardBloc,
+            DashboardState,
+            ({List<SpendingEntity> spendings, String currency})
+          >(
+            selector:
+                (state) => (
+                  spendings: state.spendings,
+                  currency: _currencyOf(state),
+                ),
+            builder: (context, data) {
+              if (data.spendings.isEmpty) {
+                return EmptyState(
+                  key: const ValueKey('home-spendings-empty'),
+                  asset: AppAssets.emptyWallet,
+                  title: 'No spendings yet',
+                  message: 'Spendings you add will show up here.',
+                );
+              }
+              final recent = data.spendings.take(count).toList();
+              final current = now();
+              return Column(
+                key: const ValueKey('home-spendings'),
+                children: [
+                  for (var i = 0; i < recent.length; i++)
+                    Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 6.h : 10.h),
+                      child: _SpendingRow(
+                        key: ValueKey('home-spending-${recent[i].id ?? i}'),
+                        spending: recent[i],
+                        currency: data.currency,
+                        time: relativeTime(recent[i].date, now: current),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+    );
+  }
+}
+
+class _SpendingRow extends StatelessWidget {
+  final SpendingEntity spending;
+  final String currency;
+  final String time;
+
+  const _SpendingRow({
+    super.key,
+    required this.spending,
+    required this.currency,
+    required this.time,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final title = spending.category.label;
+    final description = spending.description?.trim() ?? '';
+    final amount = formatMoney(-spending.amount, currency: currency);
+    return Semantics(
+      label: [
+        title,
+        if (description.isNotEmpty) description,
+        amount,
+        time,
+      ].join(', '),
+      excludeSemantics: true,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(18.r),
+          border: Border.all(color: AppColors.purple.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38.r,
+              height: 38.r,
+              padding: EdgeInsets.all(9.r),
+              decoration: BoxDecoration(
+                color: AppColors.purple.withValues(alpha: 0.13),
+                shape: BoxShape.circle,
+              ),
+              child: spending.category.categoryIcon.build(
+                size: 20.r,
+                color: AppColors.purple,
+              ),
+            ),
+            SizedBox(width: 12.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    description.isNotEmpty ? description : title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.black,
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: 2.h),
+                  Text(
+                    description.isNotEmpty ? '$title · $time' : time,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: AppColors.grey, fontSize: 12.sp),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: 10.w),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 130.w),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  amount,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: AppColors.lightBlack,
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

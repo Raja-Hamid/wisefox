@@ -14,6 +14,13 @@ class SavingsCard extends StatelessWidget {
   final DateTime deadline;
   final String currency;
   final double height;
+
+  /// Opens the goal; `null` makes the card inert.
+  final VoidCallback? onTap;
+
+  /// Fixes "today" in tests.
+  final DateTime? now;
+
   const SavingsCard({
     super.key,
     required this.description,
@@ -23,7 +30,12 @@ class SavingsCard extends StatelessWidget {
     required this.deadline,
     this.currency = 'PKR',
     required this.height,
+    this.onTap,
+    this.now,
   });
+
+  /// Light red that stays readable on the card's blue gradient.
+  static const Color overdueColor = Color(0xFFFF8A80);
 
   /// Saved / total clamped to 0..1; 0 when the total is 0 or not finite.
   static double progressOf(double saved, double total) {
@@ -31,9 +43,35 @@ class SavingsCard extends StatelessWidget {
     return (saved / total).clamp(0.0, 1.0);
   }
 
+  /// A goal is completed once its (positive) target is reached.
+  static bool isCompletedOf(double saved, double total) =>
+      total > 0 && saved >= total;
+
+  /// Whole calendar days from [now] to [deadline] (negative when past).
+  static int daysLeft(DateTime deadline, DateTime now) {
+    final d = deadline.toLocal();
+    final n = now.toLocal();
+    return DateTime.utc(
+      d.year,
+      d.month,
+      d.day,
+    ).difference(DateTime.utc(n.year, n.month, n.day)).inDays;
+  }
+
+  /// "143 days left", "1 day left", "Due today", or "Overdue".
+  static String remainingLabel(DateTime deadline, DateTime now) {
+    final days = daysLeft(deadline, now);
+    if (days < 0) return 'Overdue';
+    if (days == 0) return 'Due today';
+    return days == 1 ? '1 day left' : '$days days left';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final today = now ?? DateTime.now();
+    final completed = isCompletedOf(savedAmount, totalAmount);
+    final overdue = !completed && daysLeft(deadline, today) < 0;
+    final card = Container(
       padding: EdgeInsets.all(15.r),
       width: double.infinity,
       height: height,
@@ -41,8 +79,8 @@ class SavingsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20.r),
         gradient: LinearGradient(
           colors: [
-            Color(0xFF0165DD).withValues(alpha: 0.89),
-            Color(0xFF013677).withValues(alpha: 0.93),
+            const Color(0xFF0165DD).withValues(alpha: 0.89),
+            const Color(0xFF013677).withValues(alpha: 0.93),
           ],
         ),
       ),
@@ -68,13 +106,42 @@ class SavingsCard extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: 5.h),
-                    Text(
-                      shortDate(deadline),
-                      style: TextStyle(
-                        color: CupertinoColors.white,
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text.rich(
+                            key: const ValueKey('savings-card-due'),
+                            TextSpan(
+                              text: 'Due ${shortDate(deadline)}',
+                              children: [
+                                if (!completed)
+                                  TextSpan(
+                                    text:
+                                        ' · ${remainingLabel(deadline, today)}',
+                                    style:
+                                        overdue
+                                            ? const TextStyle(
+                                              color: overdueColor,
+                                              fontWeight: FontWeight.w700,
+                                            )
+                                            : null,
+                                  ),
+                              ],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: CupertinoColors.white,
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        if (completed) ...[
+                          SizedBox(width: 8.w),
+                          _CompletedBadge(),
+                        ],
+                      ],
                     ),
                   ],
                 ),
@@ -146,6 +213,37 @@ class SavingsCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return card;
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: card,
+      ),
+    );
+  }
+}
+
+class _CompletedBadge extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('savings-card-completed'),
+      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
+      decoration: BoxDecoration(
+        color: AppColors.lightGreen,
+        borderRadius: BorderRadius.circular(10.r),
+      ),
+      child: Text(
+        'Completed',
+        style: TextStyle(
+          color: AppColors.darkBlue,
+          fontSize: 11.sp,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

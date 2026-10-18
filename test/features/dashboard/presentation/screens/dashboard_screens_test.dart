@@ -15,6 +15,7 @@ import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dar
 import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/savings_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/dashboard_feedback_listener.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/savings_card.dart';
 
 import '../../../../helpers/pump_app.dart';
 
@@ -123,9 +124,12 @@ void main() {
       // Header total and the card's saved amount, both formatted.
       expect(find.text('Rs. 1,250'), findsNWidgets(2));
       expect(find.text('Rs. 5,000'), findsOneWidget);
-      expect(find.text('1 Jun 2027'), findsOneWidget);
+      expect(find.textContaining('Due 1 Jun 2027'), findsOneWidget);
       final bar = tester.widget<LinearProgressIndicator>(
-        find.byType(LinearProgressIndicator),
+        find.descendant(
+          of: find.byType(SavingsCard),
+          matching: find.byType(LinearProgressIndicator),
+        ),
       );
       expect(bar.value, 0.25);
     });
@@ -151,7 +155,10 @@ void main() {
         );
         await pump(tester, const SavingsScreen());
         final bar = tester.widget<LinearProgressIndicator>(
-          find.byType(LinearProgressIndicator),
+          find.descendant(
+            of: find.byType(SavingsCard),
+            matching: find.byType(LinearProgressIndicator),
+          ),
         );
         expect(bar.value, 0);
         expect(find.text('\$0'), findsNWidgets(3));

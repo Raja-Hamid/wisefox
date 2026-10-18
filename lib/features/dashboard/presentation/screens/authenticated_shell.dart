@@ -83,8 +83,9 @@ class _AuthenticatedShellViewState extends State<AuthenticatedShellView> {
         BlocListener<ProfileBloc, ProfileState>(
           listenWhen: ProfileState.profileChanged,
           listener:
-              (context, state) =>
-                  context.read<DashboardBloc>().add(UserUpdated(state.profile!)),
+              (context, state) => context.read<DashboardBloc>().add(
+                UserUpdated(state.profile!),
+              ),
         ),
       ],
       child: DashboardFeedbackListener(

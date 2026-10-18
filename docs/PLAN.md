@@ -333,6 +333,17 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
   - Contribute and withdraw: progress moves, and `saving_contributions` rows appear in Studio.
   - An overdraw is rejected with a clear message.
 
+**Status:** done (not yet committed). `flutter analyze` clean, `flutter test` green, the live `-t integration` suite green, and the on-device `session_flow_test`, `transactions_flow_test`, `transactions_savings_flow_test` (the manual checks above, automated: income add/edit/delete with Home's balance and carousel, a spending, Add money / Withdraw with `saving_contributions` rows checked, overdraw refused by the form and by the RPC) and `password_reset_flow_test` pass on the Android emulator. `ContributionsCubit` is registered as a factory in DI. The remaining `'Rs.'` literals are Phase 5's: `expense_chart.dart`, `incomes_chart.dart`, `monthly_rate_card.dart` (and raw asset paths in `statistics_screen.dart`).
+
+**Review fixes (Phase 4):**
+- Add money compares in whole cents: `SavingDetailScreen.remainingOf` rounds what is left, and `ContributionSheet.exceedsMax` compares cents, so the exact remainder (150.70 − 100.50 = 50.20) completes a goal.
+- The three money forms share one input policy, `DecimalAmountFormatter` (`presentation/utils/decimal_amount_formatter.dart`). One comma with at most 2 digits after it is the decimal point (`12,5`). Thousands commas are dropped (`2,500` → 2500, `1,234,567.89`). Anything else is refused. A comma typed key by key is read as a decimal point, so typing `2,500` gives `2.500` and the "at most 2 decimal places" error; nothing is misread silently.
+- The transaction sheet puts the keyboard inset on its outer padding, as the savings and contribution sheets do. The scroll viewport now ends above the keyboard, so a focused Description (tapped, or reached with Next) scrolls into view.
+- After the first failed Save, each sheet switches its `Form` to `AutovalidateMode.onUserInteraction`, so a corrected value clears its error right away.
+- A goal created with a starting saved amount gets an "Opening deposit" contribution from the `savings_record_opening_deposit` trigger (migration `20261017231542_savings_opening_deposit.sql`, pgTAP `08_opening_deposit_test.sql`), so its history adds up to the balance. The trigger covers API roles only. The seed and other privileged writers keep their own ledger.
+- The Transactions summary total and the goal-history amounts are right-aligned (`Align` inside the `Flexible`, around the `FittedBox`).
+- On-device tests tap through `tapWhenSteady` (`integration_test/helpers.dart`), which waits for a target to stop moving while the keyboard animates.
+
 ## Phase 5 — Statistics with real data
 **Goal:** no hardcoded chart data is left anywhere.
 
