@@ -114,7 +114,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         await _replaceProfile(
           emit,
           ProfileOperation.changeCurrency,
-          'Currency updated.',
+          'Currency set to ${event.code.trim().toUpperCase()}.',
           () => updateCurrencyUseCase(UpdateCurrencyParams(code: event.code)),
         );
       case PasswordChangeRequested():
@@ -208,7 +208,8 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
 
   /// Sign-out and account deletion. On success the profile is cleared so
   /// nothing of this user survives into the next session; navigation is left
-  /// to the session gate.
+  /// to the session gate. A failed deletion reloads the profile first, since
+  /// it may have removed the photo before failing.
   Future<void> _endSession(
     Emitter<ProfileState> emit,
     ProfileOperation operation,
@@ -217,14 +218,27 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   ) async {
     emit(_pending(operation));
     final result = await run();
-    result.fold(
-      (failure) => emit(_failed(operation, failure)),
-      (_) => emit(
+    final failure = result.getLeft().toNullable();
+    if (failure == null) {
+      emit(
         ProfileState(
           action: _action(ProfileActionKind.success, operation, successMessage),
         ),
-      ),
-    );
+      );
+      return;
+    }
+    if (operation == ProfileOperation.deleteAccount) {
+      // A failed deletion may already have cleared the photo (the path goes
+      // first), so reload the row before reporting; a failed reload keeps
+      // what is shown.
+      final reloaded = await fetchProfileDataUseCase(NoParams());
+      final profile = reloaded.toNullable();
+      if (profile != null) {
+        emit(_failed(operation, failure).copyWith(profile: profile));
+        return;
+      }
+    }
+    emit(_failed(operation, failure));
   }
 
   ProfileState _pending(ProfileOperation operation) {

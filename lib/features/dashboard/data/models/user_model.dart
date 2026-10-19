@@ -1,4 +1,5 @@
 import 'package:wisefox/core/common/entities/user_entity.dart';
+import 'package:wisefox/core/utilities/parse.dart';
 
 class UserModel extends UserEntity {
   const UserModel({
@@ -8,6 +9,7 @@ class UserModel extends UserEntity {
     required super.lastName,
     super.avatarPath,
     super.currency,
+    super.updatedAt,
   });
 
   /// Reads a `profiles` row.
@@ -19,6 +21,7 @@ class UserModel extends UserEntity {
       lastName: userData['last_name'] as String? ?? '',
       avatarPath: userData['avatar_path'] as String?,
       currency: userData['currency'] as String?,
+      updatedAt: parseDate(userData['updated_at']),
     );
   }
 }

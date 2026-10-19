@@ -10,6 +10,7 @@ import 'package:wisefox/core/common/entities/user_entity.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/dependency_injection.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
@@ -19,8 +20,10 @@ import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dar
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/bottom_nav_bar.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/gradient_card.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/income_card_preview.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/statistics_period_scope.dart';
+import 'package:wisefox/features/profile/domain/repositories/profile_repository.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
@@ -33,6 +36,8 @@ class MockDashboardBloc extends MockBloc<DashboardEvent, DashboardState>
 
 class MockProfileBloc extends MockBloc<ProfileEvent, ProfileState>
     implements ProfileBloc {}
+
+class MockProfileRepository extends Mock implements ProfileRepository {}
 
 /// 10:30 on 15 Mar 2026, local time.
 final DateTime morning = DateTime(2026, 3, 15, 10, 30);
@@ -94,6 +99,38 @@ void main() {
     expect(find.text('?'), findsOneWidget);
     expect(find.text('Welcome'), findsOneWidget);
     expect(find.text('Total Balance'), findsOneWidget);
+  });
+
+  testHome('the header avatar uses the public URL of the path', (tester) async {
+    await di.reset();
+    addTearDown(di.reset);
+    final repository = MockProfileRepository();
+    when(
+      () => repository.avatarPublicUrl(any(), version: any(named: 'version')),
+    ).thenAnswer(
+      (call) =>
+          'https://x.test/${call.positionalArguments.first}'
+          '${call.namedArguments[#version] == null ? '' : '?v=${call.namedArguments[#version]}'}',
+    );
+    di.registerSingleton<ProfileRepository>(repository);
+    when(() => bloc.state).thenReturn(
+      ready(
+        user: UserEntity(
+          id: 'u-1',
+          firstName: 'Ayesha',
+          avatarPath: 'u-1/avatar-1772323200000.jpg',
+          updatedAt: DateTime.utc(2026, 3, 1),
+        ),
+      ),
+    );
+    await pump(tester);
+    expect(
+      tester.widget<UserAvatar>(find.byType(UserAvatar)).avatarUrl,
+      'https://x.test/u-1/avatar-1772323200000.jpg',
+    );
+    // Test HTTP requests fail, so the initial stays.
+    await tester.pump();
+    expect(find.text('A'), findsOneWidget);
   });
 
   testHome('a name shows its initial and full name', (tester) async {
@@ -257,6 +294,44 @@ void main() {
     expect(identical(tester.widget(card), cardBefore), isTrue);
     expect(tester.widget<Text>(saved).data, 'Rs. 40');
   });
+
+  for (final scale in [1.0, 1.3, 1.5]) {
+    testHome('the balance card fits its content at text scale $scale', (
+      tester,
+    ) async {
+      // It used to have a fixed 270.h height and overflowed by a fraction
+      // of a pixel at 1.3.
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      when(() => bloc.state).thenReturn(
+        ready(
+          user: const UserEntity(firstName: 'A', currency: 'PKR'),
+          savings: [
+            SavingEntity(
+              id: 'g-1',
+              category: SavingsCategory.other,
+              description: 'Goal',
+              totalAmount: 1000000,
+              savedAmount: 123456.78,
+              deadline: DateTime(2027, 1, 1),
+            ),
+          ],
+        ),
+      );
+      await pump(tester);
+      expect(tester.takeException(), isNull);
+      final card = tester.getRect(
+        find.ancestor(
+          of: find.text('Total Balance'),
+          matching: find.byType(GradientCard),
+        ),
+      );
+      // Never shorter than the design height; taller only when needed.
+      expect(card.height, greaterThanOrEqualTo(270 - 0.01));
+      final saved = tester.getRect(find.textContaining('Total saved'));
+      expect(saved.bottom, lessThanOrEqualTo(card.bottom));
+    });
+  }
 
   testHome('balance card: all-time balance, this month, total saved', (
     tester,

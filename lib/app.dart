@@ -22,6 +22,15 @@ import 'package:wisefox/features/onboarding/presentation/screens/splash_screen.d
 /// - `recovering`: nothing; the user stays on the reset screen. Going from
 ///   `recovering` to `unauthenticated` (reset abandoned) also stays put.
 class WiseFoxApp extends StatefulWidget {
+  /// The app's only theme setting is the font. Its text style has no
+  /// colour, so widgets that style text from the theme (such as
+  /// CupertinoListSection headers) need an explicit one.
+  static const theme = CupertinoThemeData(
+    textTheme: CupertinoTextThemeData(
+      textStyle: TextStyle(fontFamily: 'Plus Jakarta Sans'),
+    ),
+  );
+
   final OnboardingStore onboardingStore;
 
   /// The signed-in root. Tests replace it.
@@ -112,11 +121,7 @@ class _WiseFoxAppState extends State<WiseFoxApp> {
       navigatorKey: _navigatorKey,
       navigatorObservers: widget.navigatorObservers,
       debugShowCheckedModeBanner: false,
-      theme: const CupertinoThemeData(
-        textTheme: CupertinoTextThemeData(
-          textStyle: TextStyle(fontFamily: 'Plus Jakarta Sans'),
-        ),
-      ),
+      theme: WiseFoxApp.theme,
       builder:
           (context, child) => MultiBlocListener(
             listeners: [

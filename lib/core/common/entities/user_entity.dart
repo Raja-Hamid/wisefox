@@ -12,6 +12,10 @@ class UserEntity extends Equatable {
   /// ISO 4217 currency code, e.g. `USD`.
   final String? currency;
 
+  /// Last time the `profiles` row changed (`updated_at`, bumped by any
+  /// column). Not used for the avatar URL: each upload has its own path.
+  final DateTime? updatedAt;
+
   const UserEntity({
     this.id,
     this.firstName,
@@ -19,6 +23,7 @@ class UserEntity extends Equatable {
     this.email,
     this.avatarPath,
     this.currency,
+    this.updatedAt,
   });
 
   /// First and last name joined by a space, skipping empty or missing parts.
@@ -36,5 +41,6 @@ class UserEntity extends Equatable {
     email,
     avatarPath,
     currency,
+    updatedAt,
   ];
 }

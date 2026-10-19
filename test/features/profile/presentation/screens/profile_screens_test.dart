@@ -12,6 +12,7 @@ import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
 import 'package:wisefox/features/profile/presentation/screens/change_password_screen.dart';
 import 'package:wisefox/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:wisefox/features/profile/presentation/screens/profile_screen.dart';
+import 'package:wisefox/features/profile/presentation/screens/settings_screen.dart';
 import 'package:wisefox/features/profile/presentation/widgets/profile_feedback_listener.dart';
 
 import '../../../../helpers/pump_app.dart';
@@ -32,7 +33,10 @@ void main() {
 
   setUpAll(() => registerFallbackValue(const ProfileRefreshed()));
 
-  setUp(() => bloc = MockProfileBloc());
+  setUp(() {
+    bloc = MockProfileBloc();
+    when(() => bloc.isClosed).thenReturn(false);
+  });
 
   // The screens are laid out for a phone (393x873 design size).
   void usePhoneSize(WidgetTester tester) {
@@ -259,16 +263,14 @@ void main() {
       verify(() => bloc.add(const SignOutRequested())).called(1);
     });
 
-    testWidgets('Settings shows a coming-soon toast', (tester) async {
+    testWidgets('Settings opens the settings screen', (tester) async {
       usePhoneSize(tester);
       when(() => bloc.state).thenReturn(ready);
       await tester.pumpApp(const ProfileScreen(), blocs: providers());
 
       await tester.tap(find.text('Settings'));
-      await tester.pump();
-      expect(find.text('Settings are coming soon.'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.text('Settings are coming soon.'), findsNothing);
     });
   });
@@ -323,21 +325,24 @@ void main() {
       expect(find.textContaining('name'), findsWidgets);
     });
 
-    testWidgets('name fields use the person icon; the camera is a stub', (
-      tester,
-    ) async {
+    testWidgets('name fields use the person icon', (tester) async {
       usePhoneSize(tester);
       when(() => bloc.state).thenReturn(ready);
       await tester.pumpApp(const EditProfileScreen(), blocs: providers());
 
       expect(find.byIcon(CupertinoIcons.person), findsNWidgets(2));
       expect(find.text('A'), findsOneWidget);
+    });
 
-      await tester.tap(find.byKey(const ValueKey('edit-profile-photo')));
-      await tester.pump();
-      expect(find.text('Changing your photo is coming soon.'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
+    testWidgets('the intro is one paragraph with no hard line break', (
+      tester,
+    ) async {
+      usePhoneSize(tester);
+      when(() => bloc.state).thenReturn(ready);
+      await tester.pumpApp(const EditProfileScreen(), blocs: providers());
+
+      expect(find.text(EditProfileScreen.introText), findsOneWidget);
+      expect(EditProfileScreen.introText, isNot(contains('\n')));
     });
 
     testWidgets('does not crash with an empty first name', (tester) async {

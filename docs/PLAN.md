@@ -421,6 +421,37 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
 - Deleting the account removes the `auth.users` row, every child row and the avatar files (counts checked in Studio).
 - A widget test confirms Delete account fires only after the typed confirmation.
 
+**Status:** done (not yet committed). `flutter analyze` clean, `flutter test` green (824 passed, 8 skipped: the integration-tagged live tests), the live `-t integration` suite green (29, including the new `avatar_upload_test` and `account_deletion_test`), and on the Android emulator (AVD Pixel_7a) the new `settings_flow_test` plus `session_flow_test`, `transactions_flow_test`, `transactions_savings_flow_test`, `statistics_flow_test` and `password_reset_flow_test` pass, each after a `supabase db reset`. Added `image_picker` 1.2.4 and `package_info_plus` ^10.2.2; DI registers `AvatarImageSource` (`ImagePickerAvatarSource`, 512 x 512 px / 80%).
+- **Avatar in storage:** during `settings_flow_test` a psql watcher on `storage.objects where bucket_id='avatars'` showed `00000000-0000-4000-8000-000000000002/avatar.png` (before the review fixes; now `avatar-<epoch ms>.png`) after the upload and nothing after Remove photo; `profiles.avatar_path` went to `<uid>/avatar.png` and back to null.
+- **USD on all 4 tabs:** the same test checks `$` on Home (balance, total saved `$100,000`), Transactions (`$90,000` total and row), Statistics (income `$90,000`, spending) and Savings (`$100,000`), with no `Rs.` on any of them, then switches back to PKR.
+- **Deletion counts** (throwaway user signed up in the app, with one income, spending, goal, contribution and avatar file): totals went from users 3 · profiles 3 · incomes 21 · spendings 220 · savings 5 · contributions 12 · 1 avatar object to 2 · 2 · 20 · 219 · 4 · 11 · 0 (the seed's baseline). For its uid every count (`auth.users`, `profiles`, the four child tables, `avatars/<uid>/` objects) is 0 afterwards, and signing in fails with `invalid_credentials`.
+- **Typed confirmation:** `settings_screen_test.dart` checks that the delete event fires only after exactly `DELETE` (`delete`, `Delete`, `DELET`, `DELETE `, ` DELETE`, `DELETEE`, `DELETE ACCOUNT` keep it disabled); the device test repeats `delete` and `DELETE `.
+- **Deviations from the task list:** the object is `avatars/<uid>/avatar-<epoch ms>.<ext>` (jpeg, png or webp by the picked bytes; a new name per upload since the review fixes) rather than always `avatar.jpg`; other files in the folder are removed after the path is saved. Photo changes show a spinner over the avatar and a toast instead of the loading and success dialogs. `ProfileScreenType.settings` no longer existed, so nothing was removed.
+- **Known gaps:** Android `retrieveLostData` is not handled (a photo is lost if the system kills the app while the camera is open); Remove photo has no confirmation.
+
+**Review fixes** (after a review of the uncommitted Phase 6 work; the avatar naming above changed: objects are now `avatars/<uid>/avatar-<epoch ms>.<ext>`, a new name per upload). Re-verified: `flutter analyze` clean, `flutter test` green, `supabase test db` (131 pgTAP checks) passes, the live `-t integration` suite green (29) and `settings_flow_test` passes on the Android emulator after a `supabase db reset`.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | `deleteAccount` left `avatar_path` naming removed files if the RPC failed | Fixed: the path is cleared first, then the folder, then the RPC; a failed RPC leaves a consistent profile and the error dialog shows. `ProfileBloc` reloads the profile after a failed deletion. A sign-out failure after a successful RPC is ignored, so a deleted account is not reported as failed. Unit tests for each failing step. |
+| 2 | `uploadAvatar` removed stale files before saving the path, and a failed removal failed the upload | Fixed: upload a new object → save the path (on failure the new object is removed, the old photo untouched) → best-effort cleanup of every other file. Tests for failed save, failed cleanup, failed listing. |
+| 3 | Avatar URL versioned by `updated_at`, so name/currency edits re-downloaded the photo | Fixed: unique object name per upload, URL without `?v=`; widget and live tests check a rename keeps the URL. |
+| 4 | `_changePhoto` added to a closed bloc after the picker | Fixed: checks `bloc.isClosed`; widget test. |
+| 5 | Only `maxWidth` limited | Fixed: 512 x 512 px. |
+| 6 | No confirmation after account deletion | Fixed: toast "Your account has been deleted." on the root overlay; widget test. |
+| 7 | No tests for avatar replacement or partial failures | Fixed: live test replaces PNG → JPEG → PNG (old object gone, new URL); unit tests for partial failures in both flows. |
+| 8 | Image-source test compared constants with themselves | Fixed: verifies the picker call with literal 512/512/80. |
+| 9 | RPC overdraw amounts unformatted | Fixed: `contributionFailureMessage` formats them in the user's currency; unit and bloc tests. |
+| 10 | Settings headers/footers nearly invisible | Fixed: `sectionTextColor` #6D6D72 (about 5:1); contrast test. |
+| 11 | Android keyboard lowercase for DELETE | Fixed: `TextCapitalization.characters` with suggestions on; widget test. |
+| 12 | Delete card did not clip scrolling content | Fixed: `Clip.antiAlias`; widget test. |
+| 13 | Hard-coded `\n` in intro texts | Fixed on Delete Account and Edit Profile (`introText` constants); widget tests. |
+| 14 | Currency change used loading + success alert | Fixed: success closes the loading dialog and shows a toast "Currency set to USD."; widget test, including that the loading dialog closes. |
+| 15 | Home balance card overflowed at font scale 1.3 | Fixed; Home test runs at 1.0, 1.3 and 1.5. |
+| 16 | Passed checks | Nothing to do. |
+
+Not changed: `_listAvatarFiles` lists only the top level of `avatars/<uid>/` (the app never writes subfolders; a nested object would make `delete_my_account` refuse with 55000 rather than leave files behind).
+
 ## Phase 7 — Platform polish and end-to-end test
 **Goal:** the app is consistent across devices and has an automated end-to-end check.
 

@@ -71,6 +71,14 @@ class ProfileState extends Equatable {
   /// True while a mutation is running.
   bool get isBusy => action?.isPending ?? false;
 
+  /// True while a photo upload or removal is running. Edit Profile shows a
+  /// spinner over the avatar instead of a loading dialog.
+  bool get isAvatarBusy => isBusy && isAvatarOperation(action!.operation);
+
+  static bool isAvatarOperation(ProfileOperation operation) =>
+      operation == ProfileOperation.changeAvatar ||
+      operation == ProfileOperation.removeAvatar;
+
   /// `listenWhen` helper: true when a new [action] was emitted.
   static bool actionChanged(ProfileState previous, ProfileState current) =>
       current.action != null && previous.action?.id != current.action!.id;

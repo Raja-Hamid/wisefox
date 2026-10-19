@@ -6,12 +6,14 @@ import 'package:wisefox/core/common/widgets/background_gradient.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
-import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
 import 'package:wisefox/features/profile/presentation/screens/change_password_screen.dart';
 import 'package:wisefox/features/profile/presentation/screens/edit_profile_screen.dart';
+import 'package:wisefox/features/profile/presentation/screens/settings_screen.dart';
+import 'package:wisefox/features/profile/presentation/utils/avatar_url.dart';
+import 'package:wisefox/features/profile/presentation/widgets/confirm_sign_out.dart';
 import 'package:wisefox/features/profile/presentation/widgets/profile_tile.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -67,7 +69,7 @@ class ProfileScreen extends StatelessWidget {
                         CupertinoButton(
                           key: const ValueKey('profile-sign-out'),
                           padding: EdgeInsets.zero,
-                          onPressed: () => _confirmSignOut(context),
+                          onPressed: () => confirmSignOut(context),
                           // An arrow leaving the box: "sign out".
                           child: Icon(
                             CupertinoIcons.square_arrow_left,
@@ -85,8 +87,11 @@ class ProfileScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // The avatar URL is wired up with uploads in Phase 6.
-                      UserAvatar(firstName: entity.firstName, size: 140.r),
+                      UserAvatar(
+                        firstName: entity.firstName,
+                        avatarUrl: avatarUrlOf(entity),
+                        size: 140.r,
+                      ),
                       SizedBox(height: 10.h),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: 30.w),
@@ -161,11 +166,13 @@ class ProfileScreen extends StatelessWidget {
                                 title: 'Settings',
                                 leadingIcon: CupertinoIcons.settings,
                                 trailingIcon: CupertinoIcons.arrow_right,
-                                // The settings screen arrives in Phase 6.
                                 onTap:
-                                    () => DialogHelpers.showToast(
+                                    () => Navigator.push(
                                       context,
-                                      'Settings are coming soon.',
+                                      CupertinoPageRoute(
+                                        builder:
+                                            (context) => const SettingsScreen(),
+                                      ),
                                     ),
                               ),
                               SizedBox(height: 10.h),
@@ -195,23 +202,6 @@ class ProfileScreen extends StatelessWidget {
         );
       },
     );
-  }
-
-  /// Asks before signing out; the session gate handles navigation after.
-  static Future<void> _confirmSignOut(BuildContext context) async {
-    final bloc = context.read<ProfileBloc>();
-    if (bloc.state.isBusy) return;
-    final confirmed = await DialogHelpers.showConfirm(
-      context,
-      title: 'Sign Out',
-      message: 'Are you sure you want to sign out?',
-      confirmLabel: 'Sign Out',
-      destructive: true,
-    );
-    // The screen (and the shell's bloc) may be gone if the session ended
-    // while the dialog was open.
-    if (!confirmed || !context.mounted) return;
-    context.read<ProfileBloc>().add(const SignOutRequested());
   }
 }
 

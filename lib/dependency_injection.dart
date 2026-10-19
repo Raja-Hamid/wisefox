@@ -34,6 +34,7 @@ import 'package:wisefox/features/dashboard/domain/usecases/update_spending_use_c
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/cubit/contributions_cubit.dart';
 import 'package:wisefox/features/onboarding/data/onboarding_store.dart';
+import 'package:wisefox/features/profile/data/datasources/avatar_image_source.dart';
 import 'package:wisefox/features/profile/data/datasources/profile_remote_data_source.dart';
 import 'package:wisefox/features/profile/data/repositories/profile_repository_impl.dart';
 import 'package:wisefox/features/profile/domain/repositories/profile_repository.dart';
@@ -142,6 +143,8 @@ Future<void> init({SupabaseClient? client}) async {
   di.registerLazySingleton<ProfileRepository>(
     () => ProfileRepositoryImpl(remoteDataSource: di()),
   );
+  // The camera / photo library seam; tests register a fake instead.
+  di.registerLazySingleton<AvatarImageSource>(() => ImagePickerAvatarSource());
   di.registerLazySingleton(() => SignOutUseCase(repository: di()));
   di.registerLazySingleton(() => FetchProfileDataUseCase(repository: di()));
   di.registerLazySingleton(() => UpdateProfileUseCase(repository: di()));

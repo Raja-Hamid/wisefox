@@ -391,6 +391,49 @@ void main() {
     );
 
     blocTest<DashboardBloc, DashboardState>(
+      "an overdraw refused by the RPC is shown in the user's currency",
+      setUp:
+          () => when(
+            () => repo.addContribution(
+              savingId: 'g-1',
+              amount: -600,
+              date: any(named: 'date'),
+              note: any(named: 'note'),
+            ),
+          ).thenAnswer(
+            (_) async => const Left(
+              Failure('Withdrawal of 600 exceeds the saved amount of 500.50'),
+            ),
+          ),
+      build: () => buildBloc(repo),
+      seed:
+          () => loaded.copyWith(
+            user: const UserEntity(
+              id: 'u-1',
+              firstName: 'Demo',
+              lastName: 'Fox',
+              currency: 'USD',
+            ),
+          ),
+      act:
+          (bloc) => bloc.add(
+            SavingContributed(
+              savingId: 'g-1',
+              amount: -600,
+              date: DateTime(2026, 10, 18),
+            ),
+          ),
+      verify: (bloc) {
+        expect(bloc.state.action?.kind, DashboardActionKind.failed);
+        expect(
+          bloc.state.action?.message,
+          r'Withdrawal of $600 exceeds the saved amount of $500.50',
+        );
+        expect(bloc.state.savings, loaded.savings);
+      },
+    );
+
+    blocTest<DashboardBloc, DashboardState>(
       'a failure reports a failed action and keeps the data',
       setUp:
           () => when(

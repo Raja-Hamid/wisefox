@@ -35,6 +35,20 @@ void main() {
       expect(find.text('D'), findsOneWidget);
     });
 
+    testWidgets('shows the initial while the image loads', (tester) async {
+      await tester.pumpApp(
+        _page(
+          const UserAvatar(
+            firstName: 'Fox',
+            avatarUrl: 'https://example.invalid/loading.png',
+          ),
+        ),
+      );
+      // The request has not finished, so nothing is decoded yet.
+      expect(find.byKey(const ValueKey('user-avatar-image')), findsOneWidget);
+      expect(find.text('F'), findsOneWidget);
+    });
+
     testWidgets('broken image falls back to the initial', (tester) async {
       await tester.pumpApp(
         _page(

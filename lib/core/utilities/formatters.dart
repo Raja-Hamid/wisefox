@@ -12,6 +12,18 @@ const Map<String, String> currencySymbols = {
   'SAR': 'SAR ',
 };
 
+/// The display currencies offered in Settings, in the order they are listed,
+/// with their names. Every code here has an entry in [currencySymbols].
+const Map<String, String> currencyNames = {
+  'PKR': 'Pakistani Rupee',
+  'USD': 'US Dollar',
+  'EUR': 'Euro',
+  'GBP': 'British Pound',
+  'AED': 'UAE Dirham',
+  'SAR': 'Saudi Riyal',
+  'INR': 'Indian Rupee',
+};
+
 final NumberFormat _whole = NumberFormat('#,##0', 'en_US');
 final NumberFormat _cents = NumberFormat('#,##0.00', 'en_US');
 final DateFormat _shortDate = DateFormat('d MMM y', 'en_US');

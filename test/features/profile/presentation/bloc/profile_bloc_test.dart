@@ -452,11 +452,16 @@ void main() {
     );
 
     blocTest<ProfileBloc, ProfileState>(
-      'AccountDeletionRequested failure keeps the profile',
-      setUp:
-          () => when(
-            () => deleteAccount(any()),
-          ).thenAnswer((_) async => const Left(Failure('Could not delete'))),
+      'AccountDeletionRequested failure keeps the profile when the reload '
+      'fails too',
+      setUp: () {
+        when(
+          () => deleteAccount(any()),
+        ).thenAnswer((_) async => const Left(Failure('Could not delete')));
+        when(
+          () => fetch(any()),
+        ).thenAnswer((_) async => const Left(Failure('offline')));
+      },
       build: build,
       seed: () => ready,
       act: (bloc) => bloc.add(const AccountDeletionRequested()),
@@ -464,6 +469,52 @@ void main() {
         expect(bloc.state.profile, profile);
         expect(bloc.state.action?.isFailure, isTrue);
         expect(bloc.state.action?.message, 'Could not delete');
+      },
+    );
+
+    blocTest<ProfileBloc, ProfileState>(
+      'AccountDeletionRequested failure reloads the profile, so a photo the '
+      'attempt already removed is gone from the state',
+      setUp: () {
+        when(
+          () => deleteAccount(any()),
+        ).thenAnswer((_) async => const Left(Failure('Could not delete')));
+        when(() => fetch(any())).thenAnswer((_) async => const Right(profile));
+      },
+      build: build,
+      seed:
+          () => ready.copyWith(
+            profile: profile.copyWith(avatarPath: 'u1/avatar-1.jpg'),
+          ),
+      act: (bloc) => bloc.add(const AccountDeletionRequested()),
+      expect:
+          () => [
+            isA<ProfileState>().having((s) => s.isBusy, 'busy', true),
+            isA<ProfileState>()
+                .having((s) => s.profile, 'profile', profile)
+                .having((s) => s.profile?.avatarPath, 'avatarPath', isNull)
+                .having((s) => s.action?.isFailure, 'failure', true)
+                .having(
+                  (s) => s.action?.message,
+                  'message',
+                  'Could not delete',
+                ),
+          ],
+      verify: (_) => verify(() => fetch(any())).called(1),
+    );
+
+    blocTest<ProfileBloc, ProfileState>(
+      'a failed sign-out does not reload the profile',
+      setUp:
+          () => when(
+            () => signOut(any()),
+          ).thenAnswer((_) async => const Left(Failure('nope'))),
+      build: build,
+      seed: () => ready,
+      act: (bloc) => bloc.add(const SignOutRequested()),
+      verify: (bloc) {
+        verifyNever(() => fetch(any()));
+        expect(bloc.state.action?.isFailure, isTrue);
       },
     );
 

@@ -20,6 +20,7 @@ import 'package:wisefox/features/dashboard/domain/usecases/update_saving_use_cas
 import 'package:wisefox/features/dashboard/domain/usecases/update_spending_use_case.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
+import 'package:wisefox/features/dashboard/presentation/utils/contribution_messages.dart';
 
 class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   final FetchDashboardDataUseCase fetchDashboardDataUseCase;
@@ -256,6 +257,11 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
                 ),
               ),
           apply: (s, row) => s.copyWith(savings: _upsertSaving(s.savings, row)),
+          failureMessage:
+              (message) => contributionFailureMessage(
+                message,
+                currency: state.user?.currency ?? 'PKR',
+              ),
         );
       default:
         throw UnimplementedError('Unhandled dashboard event: $event');
@@ -264,7 +270,8 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
 
   /// Emits a `pending` action, runs [request], then either patches the state
   /// with [apply] and emits a [kind] action, or emits a `failed` action and
-  /// leaves the data untouched.
+  /// leaves the data untouched. [failureMessage], when given, rewrites the
+  /// failure's message.
   Future<void> _run<T>(
     Emitter<DashboardState> emit, {
     required DashboardActionScope scope,
@@ -273,6 +280,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     required String successMessage,
     required Future<Either<Failure, T>> Function() request,
     required DashboardState Function(DashboardState state, T value) apply,
+    String Function(String message)? failureMessage,
   }) async {
     emit(
       state.copyWith(
@@ -288,7 +296,9 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
               () => _action(
                 DashboardActionKind.failed,
                 scope,
-                failure.displayMessage,
+                failureMessage == null
+                    ? failure.displayMessage
+                    : failureMessage(failure.displayMessage),
               ),
         ),
       ),

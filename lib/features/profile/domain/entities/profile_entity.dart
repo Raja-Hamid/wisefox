@@ -1,10 +1,6 @@
 import 'package:wisefox/core/common/entities/user_entity.dart';
 
 class ProfileEntity extends UserEntity {
-  /// Last time the `profiles` row changed. Also used as the cache-busting
-  /// version of the avatar URL.
-  final DateTime? updatedAt;
-
   /// Only carried by the change-password form (via `UpdatePasswordRequested`).
   /// Never read from or written to the `profiles` table.
   final String? password;
@@ -16,7 +12,7 @@ class ProfileEntity extends UserEntity {
     super.lastName,
     super.avatarPath,
     super.currency,
-    this.updatedAt,
+    super.updatedAt,
     this.password,
   });
 
@@ -43,5 +39,5 @@ class ProfileEntity extends UserEntity {
   }
 
   @override
-  List<Object?> get props => [...super.props, updatedAt, password];
+  List<Object?> get props => [...super.props, password];
 }

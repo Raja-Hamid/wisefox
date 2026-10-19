@@ -24,6 +24,7 @@ import 'package:wisefox/features/dashboard/presentation/widgets/gradient_card.da
 import 'package:wisefox/features/dashboard/presentation/widgets/income_card_preview.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/transactions_segment.dart';
 import 'package:wisefox/features/profile/presentation/screens/profile_screen.dart';
+import 'package:wisefox/features/profile/presentation/utils/avatar_url.dart';
 
 /// The user's currency code, defaulting to PKR.
 String _currencyOf(DashboardState state) {
@@ -190,12 +191,13 @@ class _Header extends StatelessWidget {
           (context) => BlocSelector<
             DashboardBloc,
             DashboardState,
-            ({String name, String? firstName})
+            ({String name, String? firstName, String? avatarUrl})
           >(
             selector:
                 (state) => (
                   name: state.user?.fullName ?? '',
                   firstName: state.user?.firstName,
+                  avatarUrl: avatarUrlOf(state.user),
                 ),
             builder: (context, user) {
               final current = now();
@@ -214,9 +216,11 @@ class _Header extends StatelessWidget {
                           ),
                       child: Row(
                         children: [
-                          // avatarUrl: avatars are stored as a bucket path; the
-                          // public URL is resolved once avatar upload lands.
-                          UserAvatar(firstName: user.firstName, size: 48.r),
+                          UserAvatar(
+                            firstName: user.firstName,
+                            avatarUrl: user.avatarUrl,
+                            size: 48.r,
+                          ),
                           SizedBox(width: 10.w),
                           Expanded(
                             child: Column(
@@ -311,7 +315,9 @@ class _BalanceCard extends StatelessWidget {
       builder: (context, t) {
         TextStyle label() => TextStyle(color: AppColors.white, fontSize: 12.sp);
         return GradientCard(
-          height: 270.h,
+          // A minimum, not a fixed height: at large font sizes the card
+          // grows instead of overflowing.
+          minHeight: 270.h,
           padding: EdgeInsets.all(20.r),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,12 +492,17 @@ class _SectionTitle extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: AppColors.black,
-            fontSize: 15.sp,
-            fontWeight: FontWeight.w700,
+        // Ellipsized, so "See all" keeps its place at large font sizes.
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppColors.black,
+              fontSize: 15.sp,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         CupertinoButton(

@@ -32,6 +32,7 @@ import 'package:wisefox/features/dashboard/domain/usecases/update_spending_use_c
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/cubit/contributions_cubit.dart';
 import 'package:wisefox/features/onboarding/data/onboarding_store.dart';
+import 'package:wisefox/features/profile/data/datasources/avatar_image_source.dart';
 import 'package:wisefox/features/profile/data/datasources/profile_remote_data_source.dart';
 import 'package:wisefox/features/profile/domain/repositories/profile_repository.dart';
 import 'package:wisefox/features/profile/domain/usecases/delete_account_use_case.dart';
@@ -110,6 +111,7 @@ void main() {
     // Profile
     'ProfileRemoteDataSource': () => di<ProfileRemoteDataSource>(),
     'ProfileRepository': () => di<ProfileRepository>(),
+    'AvatarImageSource': () => di<AvatarImageSource>(),
     'SignOutUseCase': () => di<SignOutUseCase>(),
     'FetchProfileDataUseCase': () => di<FetchProfileDataUseCase>(),
     'UpdateProfileUseCase': () => di<UpdateProfileUseCase>(),

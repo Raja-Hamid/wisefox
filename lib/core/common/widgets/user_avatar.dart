@@ -1,8 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
-/// A round avatar: the image at [avatarUrl] when it loads, otherwise the
-/// first letter of [firstName], otherwise `?`. [size] is the diameter in
+/// A round avatar: the image at [avatarUrl] once it has loaded; while it
+/// loads, when it fails, or without a URL, the first letter of [firstName],
+/// otherwise `?`. [size] is the diameter in
 /// logical pixels (pass a ScreenUtil value such as `48.r`).
 class UserAvatar extends StatelessWidget {
   final String? firstName;
@@ -53,14 +54,20 @@ class UserAvatar extends StatelessWidget {
       label: label,
       image: true,
       child: ClipOval(
+        key: const ValueKey('user-avatar-image'),
         child: Image.network(
           url,
           width: size,
           height: size,
           fit: BoxFit.cover,
+          // The initial shows until the first frame is decoded, and stays
+          // when the image fails to load.
+          frameBuilder:
+              (_, child, frame, wasSynchronouslyLoaded) =>
+                  frame == null && !wasSynchronouslyLoaded
+                      ? _fallback()
+                      : child,
           errorBuilder: (_, _, _) => _fallback(),
-          loadingBuilder:
-              (_, child, progress) => progress == null ? child : _fallback(),
         ),
       ),
     );

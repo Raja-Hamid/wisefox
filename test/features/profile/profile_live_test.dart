@@ -101,12 +101,12 @@ void main() {
           bytes: _png,
           contentType: 'image/png',
         );
-        expect(uploaded.avatarPath, '$uid/avatar.png');
-
-        final url = ds.avatarPublicUrl(
-          uploaded.avatarPath!,
-          version: uploaded.updatedAt!.millisecondsSinceEpoch,
+        expect(
+          uploaded.avatarPath,
+          matches(RegExp('^$uid/avatar-\\d+\\.png\$')),
         );
+
+        final url = ds.avatarPublicUrl(uploaded.avatarPath!);
         final response = await http.get(Uri.parse(url));
         expect(response.statusCode, 200);
         expect(response.bodyBytes, _png);
@@ -115,9 +115,7 @@ void main() {
         expect(removed.avatarPath, isNull);
         expect(await client.storage.from('avatars').list(path: uid), isEmpty);
 
-        final gone = await http.get(
-          Uri.parse(ds.avatarPublicUrl('$uid/avatar.png')),
-        );
+        final gone = await http.get(Uri.parse(url));
         expect(gone.statusCode, isNot(200));
       } finally {
         await ds.removeAvatar();
