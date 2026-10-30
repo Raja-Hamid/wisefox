@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/card_title.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
@@ -22,8 +23,8 @@ class IncomeCard extends StatelessWidget {
     this.onLongPress,
   });
 
-  static const Color _green = Color(0xff4EA016);
-  static const Color _lightGreen = Color(0xffA5EA75);
+  static const Color _green = AppColors.mediumGreen;
+  static const Color _lightGreen = AppColors.lightGreen;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +40,10 @@ class IncomeCard extends StatelessWidget {
         date,
         if (description.isNotEmpty) description,
       ].join(', '),
+      // The child's semantics are excluded, so the gestures are declared
+      // here (long-press offers Edit and Delete).
+      onTap: onTap,
+      onLongPress: onLongPress,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -63,7 +68,7 @@ class IncomeCard extends StatelessWidget {
                 padding: EdgeInsets.all(18.r),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [_lightGreen, Color(0xffEFEFEF)],
+                    colors: [_lightGreen, AppColors.offWhite],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     stops: [0, 0.7],
@@ -92,10 +97,8 @@ class IncomeCard extends StatelessWidget {
                         ),
                         SizedBox(width: 10.w),
                         Expanded(
-                          child: Text(
+                          child: CardTitle(
                             title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: AppColors.black,
                               fontSize: 16.sp,
@@ -125,7 +128,7 @@ class IncomeCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: const Color(0xff767676),
+                        color: AppColors.darkGrey,
                         fontSize: 13.sp,
                         fontWeight: FontWeight.w700,
                       ),

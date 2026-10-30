@@ -105,21 +105,32 @@ class _BottomNavBarState extends State<BottomNavBar> {
     _shownIndex = index;
   }
 
-  Widget _buildIcon(String assetPath, int index) {
+  /// The tab icons have no visible caption, so [label] names the tab for
+  /// screen readers ("Home, Tab 1 of 4").
+  Widget _buildIcon(String assetPath, int index, String label) {
     final bool isActive = _controller.index == index;
-    return Container(
-      padding: EdgeInsets.all(10.r),
-      decoration:
-          isActive
-              ? BoxDecoration(color: AppColors.darkBlue, shape: BoxShape.circle)
-              : null,
-      child: SvgPicture.asset(
-        assetPath,
-        width: 25.w,
-        height: 25.h,
-        colorFilter: ColorFilter.mode(
-          isActive ? AppColors.white : AppColors.darkBlue,
-          BlendMode.srcIn,
+    return Semantics(
+      label: label,
+      child: Container(
+        padding: EdgeInsets.all(10.r),
+        decoration:
+            isActive
+                ? const BoxDecoration(
+                  color: AppColors.darkBlue,
+                  shape: BoxShape.circle,
+                )
+                : null,
+        child: SvgPicture.asset(
+          assetPath,
+          // Not `semanticsLabel`: that makes the image its own node, and the
+          // label has to merge into the tab's tappable node.
+          excludeFromSemantics: true,
+          width: 25.w,
+          height: 25.h,
+          colorFilter: ColorFilter.mode(
+            isActive ? AppColors.white : AppColors.darkBlue,
+            BlendMode.srcIn,
+          ),
         ),
       ),
     );
@@ -154,15 +165,17 @@ class _BottomNavBarState extends State<BottomNavBar> {
               border: Border.all(color: CupertinoColors.transparent),
               backgroundColor: AppColors.white,
               items: [
-                BottomNavigationBarItem(icon: _buildIcon(AppAssets.home, 0)),
                 BottomNavigationBarItem(
-                  icon: _buildIcon(AppAssets.emptyWallet, 1),
+                  icon: _buildIcon(AppAssets.home, 0, 'Home'),
                 ),
                 BottomNavigationBarItem(
-                  icon: _buildIcon(AppAssets.chartSquare, 2),
+                  icon: _buildIcon(AppAssets.emptyWallet, 1, 'Transactions'),
                 ),
                 BottomNavigationBarItem(
-                  icon: _buildIcon(AppAssets.dollarCircle, 3),
+                  icon: _buildIcon(AppAssets.chartSquare, 2, 'Statistics'),
+                ),
+                BottomNavigationBarItem(
+                  icon: _buildIcon(AppAssets.dollarCircle, 3, 'Savings'),
                 ),
               ],
             ),

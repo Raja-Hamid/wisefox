@@ -35,7 +35,7 @@ class ProfileScreen extends StatelessWidget {
           if (state.status == ProfileStatus.failure) {
             return _LoadError(message: state.loadError);
           }
-          return CupertinoPageScaffold(
+          return const CupertinoPageScaffold(
             child: BackgroundGradient(
               child: Center(child: CupertinoActivityIndicator()),
             ),
@@ -61,7 +61,7 @@ class ProfileScreen extends StatelessWidget {
                           'Profile',
                           style: TextStyle(
                             color: AppColors.white,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             fontSize: 22.sp,
                           ),
                           textAlign: TextAlign.center,
@@ -136,12 +136,23 @@ class ProfileScreen extends StatelessWidget {
                             horizontal: 20.w,
                             vertical: 5.h,
                           ),
-                          child: Text('Edit Profile'),
+                          // White, not the default system blue, which
+                          // reads poorly on the gradient.
+                          child: Text(
+                            'Edit Profile',
+                            key: const ValueKey('profile-edit'),
+                            style: TextStyle(
+                              color: AppColors.white,
+                              fontSize: 16.sp,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           onPressed:
                               () => Navigator.push(
                                 context,
                                 CupertinoPageRoute(
-                                  builder: (context) => EditProfileScreen(),
+                                  builder:
+                                      (context) => const EditProfileScreen(),
                                 ),
                               ),
                         ),
@@ -159,37 +170,44 @@ class ProfileScreen extends StatelessWidget {
                               topRight: Radius.circular(30.0.r),
                             ),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ProfileTile(
-                                title: 'Settings',
-                                leadingIcon: CupertinoIcons.settings,
-                                trailingIcon: CupertinoIcons.arrow_right,
-                                onTap:
-                                    () => Navigator.push(
-                                      context,
-                                      CupertinoPageRoute(
-                                        builder:
-                                            (context) => const SettingsScreen(),
+                          // The tab scaffold shrinks this page while a
+                          // screen pushed above it has the keyboard open, so
+                          // the tiles scroll instead of overflowing.
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ProfileTile(
+                                  title: 'Settings',
+                                  leadingIcon: CupertinoIcons.settings,
+                                  trailingIcon: CupertinoIcons.arrow_right,
+                                  onTap:
+                                      () => Navigator.push(
+                                        context,
+                                        CupertinoPageRoute(
+                                          builder:
+                                              (context) =>
+                                                  const SettingsScreen(),
+                                        ),
                                       ),
-                                    ),
-                              ),
-                              SizedBox(height: 10.h),
-                              ProfileTile(
-                                title: 'Change Password',
-                                leadingIcon: CupertinoIcons.lock,
-                                trailingIcon: CupertinoIcons.arrow_right,
-                                onTap:
-                                    () => Navigator.push(
-                                      context,
-                                      CupertinoPageRoute(
-                                        builder:
-                                            (context) => ChangePasswordScreen(),
+                                ),
+                                SizedBox(height: 10.h),
+                                ProfileTile(
+                                  title: 'Change Password',
+                                  leadingIcon: CupertinoIcons.lock,
+                                  trailingIcon: CupertinoIcons.arrow_right,
+                                  onTap:
+                                      () => Navigator.push(
+                                        context,
+                                        CupertinoPageRoute(
+                                          builder:
+                                              (context) =>
+                                                  const ChangePasswordScreen(),
+                                        ),
                                       ),
-                                    ),
-                              ),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

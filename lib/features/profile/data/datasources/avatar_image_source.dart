@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:image_picker/image_picker.dart';
 
 /// Where a new profile photo comes from.
@@ -22,6 +24,11 @@ abstract interface class AvatarImageSource {
   /// Resolves to null when the user cancels. Throws (usually a
   /// `PlatformException`) when the camera or library cannot be opened.
   Future<PickedAvatar?> pick(AvatarSourceKind kind);
+
+  /// A photo picked after Android destroyed the app while the camera or
+  /// library was open, which [pick] never returned. Null when there is
+  /// none (always on iOS). Reading it clears it.
+  Future<PickedAvatar?> retrieveLost();
 }
 
 /// [AvatarImageSource] backed by `image_picker`: scaled to fit in
@@ -35,8 +42,13 @@ class ImagePickerAvatarSource implements AvatarImageSource {
 
   final ImagePicker _picker;
 
-  ImagePickerAvatarSource({ImagePicker? picker})
-    : _picker = picker ?? ImagePicker();
+  /// Only Android can lose a pick (`retrieveLostData` throws elsewhere).
+  final bool _canLosePicks;
+
+  ImagePickerAvatarSource({ImagePicker? picker, bool? canLosePicks})
+    : _picker = picker ?? ImagePicker(),
+      _canLosePicks =
+          canLosePicks ?? defaultTargetPlatform == TargetPlatform.android;
 
   @override
   Future<PickedAvatar?> pick(AvatarSourceKind kind) async {
@@ -51,6 +63,21 @@ class ImagePickerAvatarSource implements AvatarImageSource {
       preferredCameraDevice: CameraDevice.front,
     );
     if (file == null) return null;
+    return _read(file);
+  }
+
+  @override
+  Future<PickedAvatar?> retrieveLost() async {
+    if (!_canLosePicks) return null;
+    final response = await _picker.retrieveLostData();
+    // A pick that failed before the app was destroyed (`response.exception`)
+    // is dropped: the user has long since left that screen.
+    final file = response.isEmpty ? null : response.file;
+    if (file == null) return null;
+    return _read(file);
+  }
+
+  Future<PickedAvatar> _read(XFile file) async {
     final bytes = await file.readAsBytes();
     return PickedAvatar(
       bytes: bytes,

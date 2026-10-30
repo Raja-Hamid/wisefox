@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/card_title.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
@@ -23,7 +24,7 @@ class SpendingsCard extends StatelessWidget {
     this.onLongPress,
   });
 
-  static const Color _purple = Color(0xffB87CD2);
+  static const Color _purple = AppColors.purple;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +40,10 @@ class SpendingsCard extends StatelessWidget {
         date,
         if (description.isNotEmpty) description,
       ].join(', '),
+      // The child's semantics are excluded, so the gestures are declared
+      // here (long-press offers Edit and Delete).
+      onTap: onTap,
+      onLongPress: onLongPress,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -63,7 +68,7 @@ class SpendingsCard extends StatelessWidget {
                 padding: EdgeInsets.all(18.r),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [_purple, Color(0xffFFFBFC)],
+                    colors: [_purple, AppColors.lightGreyish],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     stops: [0, 0.7],
@@ -92,10 +97,8 @@ class SpendingsCard extends StatelessWidget {
                         ),
                         SizedBox(width: 10.w),
                         Expanded(
-                          child: Text(
+                          child: CardTitle(
                             title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: AppColors.black,
                               fontSize: 16.sp,
@@ -125,7 +128,7 @@ class SpendingsCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: const Color(0xff06070B),
+                        color: AppColors.lightBlack,
                         fontSize: 13.sp,
                         fontWeight: FontWeight.w500,
                       ),

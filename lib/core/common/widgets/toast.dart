@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:wisefox/core/utilities/app_colors.dart';
 
 /// A lightweight, non-modal message shown near the bottom of the screen.
 ///
@@ -70,7 +71,7 @@ class _ToastView extends StatelessWidget {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xE6222222),
+                  color: AppColors.toastBackground,
                   borderRadius: BorderRadius.circular(22),
                 ),
                 child: Text(

@@ -1,0 +1,14 @@
+# App icons. Regenerate with `dart run flutter_launcher_icons` after changing
+# the PNGs in assets/launcher/ (exported from assets/icons/Logo.svg at
+# 1024x1024 over the BackgroundGradient colours).
+flutter_launcher_icons:
+  image_path: "assets/launcher/icon.png"
+  android: "ic_launcher"
+  # Android 8+: the foreground PNG is the full 108 dp layer, with the logo
+  # already inside the 66 dp safe zone, so it needs no extra inset.
+  adaptive_icon_foreground: "assets/launcher/icon_foreground.png"
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_background: "assets/launcher/icon_background.png"
+  ios: true
+  # The App Store rejects icons with an alpha channel.
+  remove_alpha_ios: true

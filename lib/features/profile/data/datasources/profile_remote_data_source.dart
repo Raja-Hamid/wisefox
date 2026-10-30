@@ -76,7 +76,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
 
   String get _uid {
     final id = supabaseClient.auth.currentUser?.id;
-    if (id == null) throw ServerException(message: notSignedInMessage);
+    if (id == null) throw const ServerException(message: notSignedInMessage);
     return id;
   }
 
@@ -117,7 +117,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   }) => guardRemote(() async {
     final ext = _extensions[contentType];
     if (ext == null) {
-      throw ServerException(message: unsupportedImageMessage);
+      throw const ServerException(message: unsupportedImageMessage);
     }
     final uid = _uid;
     final path = '$uid/avatar-${now().millisecondsSinceEpoch}.$ext';
@@ -165,7 +165,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   Future<void> updatePassword({required String password}) => guardRemote(
     () async {
       if (password.isEmpty) {
-        throw ServerException(message: 'Password cannot be empty');
+        throw const ServerException(message: 'Password cannot be empty');
       }
       await supabaseClient.auth.updateUser(UserAttributes(password: password));
     },

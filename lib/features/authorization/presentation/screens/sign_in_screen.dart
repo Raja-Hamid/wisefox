@@ -79,7 +79,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     style: TextStyle(
                       color: AppColors.offWhite,
                       fontSize: 30.sp,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   SizedBox(height: 20.h),
@@ -154,7 +154,7 @@ class _SignInScreenState extends State<SignInScreen> {
                                     context,
                                   ).style.copyWith(fontSize: 14.sp),
                                   children: [
-                                    TextSpan(
+                                    const TextSpan(
                                       text: "Don't have an account? ",
                                       style: TextStyle(
                                         color: AppColors.offWhite,
@@ -162,7 +162,7 @@ class _SignInScreenState extends State<SignInScreen> {
                                     ),
                                     TextSpan(
                                       text: 'Sign Up',
-                                      style: TextStyle(
+                                      style: const TextStyle(
                                         color: AppColors.lightGreen,
                                       ),
                                       recognizer: _signUpTap,

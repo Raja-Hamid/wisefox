@@ -147,9 +147,11 @@ class SavingDetailScreen extends StatelessWidget {
                         CupertinoButton(
                           key: const ValueKey('saving-edit'),
                           padding: EdgeInsets.zero,
-                          minimumSize: Size(36.r, 36.r),
+                          minimumSize: const Size.square(
+                            kMinInteractiveDimensionCupertino,
+                          ),
                           onPressed: () => _edit(context, goal, currency),
-                          child: Icon(
+                          child: const Icon(
                             CupertinoIcons.pencil,
                             color: AppColors.darkBlue,
                             semanticLabel: 'Edit goal',
@@ -158,7 +160,9 @@ class SavingDetailScreen extends StatelessWidget {
                         CupertinoButton(
                           key: const ValueKey('saving-delete'),
                           padding: EdgeInsets.zero,
-                          minimumSize: Size(36.r, 36.r),
+                          minimumSize: const Size.square(
+                            kMinInteractiveDimensionCupertino,
+                          ),
                           onPressed: () => _delete(context, goal),
                           child: const Icon(
                             CupertinoIcons.trash,
@@ -264,7 +268,9 @@ class _Body extends StatelessWidget {
           sliver: SliverList.list(
             children: [
               GradientCard(
-                height: 230.h,
+                // A minimum, so the card grows on short screens and at large
+                // font sizes instead of overflowing.
+                minHeight: 230.h,
                 padding: EdgeInsets.all(20.r),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -297,7 +303,7 @@ class _Body extends StatelessWidget {
                         style: TextStyle(
                           color: AppColors.lightGreyish,
                           fontSize: 32.sp,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
@@ -321,7 +327,7 @@ class _Body extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20.r),
                       value: progress,
                       backgroundColor: AppColors.white.withValues(alpha: 0.3),
-                      valueColor: AlwaysStoppedAnimation<Color>(
+                      valueColor: const AlwaysStoppedAnimation<Color>(
                         AppColors.lightGreen,
                       ),
                     ),
@@ -664,7 +670,7 @@ class _ActionButton extends StatelessWidget {
     final fg =
         filled
             ? AppColors.white
-            : (enabled ? AppColors.purple : AppColors.darkGrey);
+            : (enabled ? AppColors.linkPurple : AppColors.darkGrey);
     return Opacity(
       opacity: enabled ? 1 : 0.5,
       child: Container(

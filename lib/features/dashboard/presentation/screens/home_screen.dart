@@ -214,41 +214,49 @@ class _Header extends StatelessWidget {
                               builder: (context) => const ProfileScreen(),
                             ),
                           ),
-                      child: Row(
-                        children: [
-                          UserAvatar(
-                            firstName: user.firstName,
-                            avatarUrl: user.avatarUrl,
-                            size: 48.r,
-                          ),
-                          SizedBox(width: 10.w),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  user.name.isNotEmpty ? user.name : 'Welcome',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: AppColors.black,
-                                    fontSize: 15.sp,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  greetingFor(current),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: AppColors.grey,
-                                    fontSize: 12.sp,
-                                  ),
-                                ),
-                              ],
+                      // At least 44 px tall, also where 48.r shrinks.
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: kMinInteractiveDimensionCupertino,
+                        ),
+                        child: Row(
+                          children: [
+                            UserAvatar(
+                              firstName: user.firstName,
+                              avatarUrl: user.avatarUrl,
+                              size: 48.r,
                             ),
-                          ),
-                        ],
+                            SizedBox(width: 10.w),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    user.name.isNotEmpty
+                                        ? user.name
+                                        : 'Welcome',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppColors.black,
+                                      fontSize: 15.sp,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    greetingFor(current),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppColors.grey,
+                                      fontSize: 12.sp,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -294,6 +302,10 @@ typedef _Totals =
 
 /// Total Balance (all-time income minus spending), this month's income and
 /// spending, and the total saved across goals.
+///
+/// The month figures follow the clock: a [MinuteTicker] checks the month
+/// once a minute (and on resume), and a new month gives the selector a new
+/// key, so it recomputes at a month rollover with no data change.
 class _BalanceCard extends StatelessWidget {
   final DateTime Function() now;
 
@@ -301,9 +313,13 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return MinuteTicker(builder: (context) => _build(context, now()));
+  }
+
+  Widget _build(BuildContext context, DateTime current) {
     return BlocSelector<DashboardBloc, DashboardState, _Totals>(
+      key: ValueKey((current.year, current.month)),
       selector: (state) {
-        final current = now();
         return (
           balance: state.totalBalance,
           monthIncome: state.monthIncomeAt(current),
@@ -337,7 +353,7 @@ class _BalanceCard extends StatelessWidget {
                   style: TextStyle(
                     color: AppColors.offWhite,
                     fontSize: 45.sp,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -381,7 +397,7 @@ class _BalanceCard extends StatelessWidget {
                         SizedBox(
                           width: 25.w,
                           height: 35.h,
-                          child: VerticalDivider(
+                          child: const VerticalDivider(
                             color: AppColors.white,
                             thickness: 1,
                           ),
@@ -410,7 +426,7 @@ class _BalanceCard extends StatelessWidget {
                     AppAssets.savings,
                     width: 16.r,
                     height: 16.r,
-                    colorFilter: ColorFilter.mode(
+                    colorFilter: const ColorFilter.mode(
                       AppColors.offWhite,
                       BlendMode.srcIn,
                     ),
@@ -511,7 +527,7 @@ class _SectionTitle extends StatelessWidget {
           onPressed: onSeeAll,
           child: Text(
             'See all',
-            style: TextStyle(color: AppColors.purple, fontSize: 12.sp),
+            style: TextStyle(color: AppColors.linkPurple, fontSize: 12.sp),
           ),
         ),
       ],
@@ -546,8 +562,8 @@ class _IncomeCarousel extends StatelessWidget {
                 ),
             builder: (context, data) {
               if (data.incomes.isEmpty) {
-                return EmptyState(
-                  key: const ValueKey('home-incomes-empty'),
+                return const EmptyState(
+                  key: ValueKey('home-incomes-empty'),
                   asset: AppAssets.dollarCircle,
                   title: 'No incomes yet',
                   message: 'Incomes you add will show up here.',
@@ -555,8 +571,14 @@ class _IncomeCarousel extends StatelessWidget {
               }
               final recent = data.incomes.take(count).toList();
               final current = now();
+              // What the cards' text (about 60.sp at 1x, with a two-line
+              // title) gains at the user's text size, so large text never
+              // overflows the fixed-height cards.
+              final text = 60.sp;
+              final growth =
+                  MediaQuery.textScalerOf(context).scale(text) - text;
               return SizedBox(
-                height: 160.h,
+                height: 160.h + growth,
                 child: ListView.builder(
                   key: const ValueKey('home-incomes'),
                   scrollDirection: Axis.horizontal,
@@ -575,7 +597,7 @@ class _IncomeCarousel extends StatelessWidget {
                           currency: data.currency,
                         ),
                         time: relativeTime(income.date, now: current),
-                        height: 140.h,
+                        height: 140.h + growth,
                         width: 140.w,
                       ),
                     );
@@ -613,8 +635,8 @@ class _RecentSpendings extends StatelessWidget {
                 ),
             builder: (context, data) {
               if (data.spendings.isEmpty) {
-                return EmptyState(
-                  key: const ValueKey('home-spendings-empty'),
+                return const EmptyState(
+                  key: ValueKey('home-spendings-empty'),
                   asset: AppAssets.emptyWallet,
                   title: 'No spendings yet',
                   message: 'Spendings you add will show up here.',

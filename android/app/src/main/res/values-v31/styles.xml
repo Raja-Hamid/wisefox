@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Android 12+ draws its own splash: the launcher icon on splash_color.
+         MainActivity.installSplashScreen() hands over to NormalTheme. -->
     <style name="LaunchTheme" parent="Theme.SplashScreen">
-        <item name="android:windowSplashScreenBackground">@color/splash_color</item>
+        <item name="windowSplashScreenBackground">@color/splash_color</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="postSplashScreenTheme">@style/NormalTheme</item>
     </style>
 </resources>

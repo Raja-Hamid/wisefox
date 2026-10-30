@@ -133,7 +133,7 @@ class SourceShareRow extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(vertical: 8.h, horizontal: 10.w),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFEFEF).withValues(alpha: 0.16),
+        color: AppColors.offWhite.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(10.r),
       ),
       child: Column(

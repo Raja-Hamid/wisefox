@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/card_title.dart';
 import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
 
 /// A small card in Home's income carousel: category icon and title, the
@@ -25,8 +26,8 @@ class IncomeCardPreview extends StatelessWidget {
     required this.width,
   });
 
-  static const Color _green = Color(0xff4EA016);
-  static const Color _lightGreen = Color(0xffA5EA75);
+  static const Color _green = AppColors.mediumGreen;
+  static const Color _lightGreen = AppColors.lightGreen;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +56,7 @@ class IncomeCardPreview extends StatelessWidget {
               padding: EdgeInsets.all(16.r),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [_lightGreen, Color(0xffEFEFEF)],
+                  colors: [_lightGreen, AppColors.offWhite],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   stops: [0, 0.7],
@@ -81,10 +82,8 @@ class IncomeCardPreview extends StatelessWidget {
                       ),
                       SizedBox(width: 5.w),
                       Expanded(
-                        child: Text(
+                        child: CardTitle(
                           title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: AppColors.black,
                             fontSize: 14.sp,

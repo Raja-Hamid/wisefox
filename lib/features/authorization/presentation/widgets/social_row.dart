@@ -25,9 +25,9 @@ class SocialRow extends StatelessWidget {
             style: TextStyle(color: AppColors.offWhite, fontSize: 14.sp),
           ),
           SizedBox(height: 30.h),
-          Row(
+          const Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: const [
+            children: [
               _SocialButton(AppAssets.google),
               _SocialButton(AppAssets.microsoft),
               _SocialButton(AppAssets.apple),
@@ -56,7 +56,7 @@ class _SocialButton extends StatelessWidget {
       ),
       child: SvgPicture.asset(
         asset,
-        colorFilter: ColorFilter.mode(AppColors.white, BlendMode.srcIn),
+        colorFilter: const ColorFilter.mode(AppColors.white, BlendMode.srcIn),
         height: 25.r,
         width: 25.r,
       ),

@@ -82,7 +82,7 @@ class MonthlyRateCard extends StatelessWidget {
                 ),
                 child: SvgPicture.asset(
                   icon,
-                  colorFilter: ColorFilter.mode(
+                  colorFilter: const ColorFilter.mode(
                     AppColors.lightGreen,
                     BlendMode.srcIn,
                   ),

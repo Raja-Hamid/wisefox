@@ -66,6 +66,9 @@ class _FakeAvatarSource implements AvatarImageSource {
     picks.add(kind);
     return avatar;
   }
+
+  @override
+  Future<PickedAvatar?> retrieveLost() async => null;
 }
 
 /// A 64x64 PNG: a purple square with a dark blue disc.

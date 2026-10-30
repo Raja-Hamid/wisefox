@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
 import 'package:wisefox/core/common/widgets/empty_state.dart';
+import 'package:wisefox/app.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
@@ -70,7 +75,20 @@ final spendings = [
 void main() {
   late MockDashboardBloc bloc;
 
-  setUpAll(() => registerFallbackValue(const DashboardRefreshed()));
+  setUpAll(() async {
+    registerFallbackValue(const DashboardRefreshed());
+    // The real font, for the tests that measure text: the test font draws
+    // every glyph 1em wide, far wider than Plus Jakarta Sans.
+    final loader = FontLoader('Plus Jakarta Sans');
+    for (final file in [
+      'Plus-Jakarta-Sans.ttf',
+      'Plus-Jakarta-Sans-Bold.ttf',
+    ]) {
+      final bytes = File('assets/fonts/$file').readAsBytesSync();
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+  });
   setUp(() => bloc = MockDashboardBloc());
 
   DashboardState ready({
@@ -88,6 +106,7 @@ void main() {
     WidgetTester tester, {
     TransactionKind kind = TransactionKind.income,
     ValueNotifier<TransactionKind>? scope,
+    bool appFont = false,
   }) {
     tester.view.physicalSize = const Size(393 * 3, 873 * 3);
     tester.view.devicePixelRatio = 3;
@@ -95,6 +114,12 @@ void main() {
     Widget screen = MainTransactionsScreen(clock: () => now, initialKind: kind);
     if (scope != null) {
       screen = TransactionsSegmentScope(notifier: scope, child: screen);
+    }
+    if (appFont) {
+      screen = DefaultTextStyle.merge(
+        style: WiseFoxApp.theme.textTheme.textStyle,
+        child: screen,
+      );
     }
     return tester.pumpApp(
       screen,
@@ -393,11 +418,153 @@ void main() {
       );
     }
 
+    testWidgets('on a small screen the last card scrolls clear of the + '
+        'button', (tester) async {
+      when(() => bloc.state).thenReturn(
+        ready(
+          withIncomes: [
+            for (var i = 0; i < 9; i++)
+              IncomeEntity(
+                id: 'i-$i',
+                type: IncomeType.salary,
+                amount: 100.0 + i,
+                date: DateTime(2026, 3, 14 - i),
+              ),
+          ],
+        ),
+      );
+      await pump(tester);
+      // 720x1280 at 320 dpi: 360x640 logical.
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2;
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      final last = tester.getRect(
+        find.byKey(const ValueKey('transaction-income-i-8')),
+      );
+      final add = tester.getRect(
+        find.byKey(const ValueKey('transactions-add')),
+      );
+      expect(last.bottom, lessThanOrEqualTo(add.top));
+    });
+
+    for (final kind in TransactionKind.values) {
+      testWidgets('long ${kind.name} category names are shown in full, not '
+          'ellipsized', (tester) async {
+        when(() => bloc.state).thenReturn(
+          ready(
+            withSpendings: [
+              SpendingEntity(
+                id: 's-t',
+                category: SpendingCategory.transportation,
+                amount: 10,
+                description: 'Bus',
+                date: DateTime(2026, 3, 10),
+              ),
+              SpendingEntity(
+                id: 's-e',
+                category: SpendingCategory.entertainment,
+                amount: 10,
+                description: 'Film',
+                date: DateTime(2026, 3, 9),
+              ),
+            ],
+            withIncomes: [
+              IncomeEntity(
+                id: 'i-p',
+                type: IncomeType.pocketMoney,
+                amount: 10,
+                date: DateTime(2026, 3, 9),
+              ),
+            ],
+          ),
+        );
+        await pump(tester, kind: kind);
+        final names =
+            kind == TransactionKind.income
+                ? ['Pocket Money']
+                : ['Transportation', 'Entertainment'];
+        for (final name in names) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(name),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: name);
+        }
+      });
+    }
+
+    testWidgets('cards fit their text at 130% text size on a small screen', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      when(() => bloc.state).thenReturn(
+        ready(
+          withIncomes: [
+            for (final (i, type) in IncomeType.values.indexed)
+              IncomeEntity(
+                id: 'i-$i',
+                type: type,
+                amount: 123456.78,
+                description: 'A long description of this income',
+                date: DateTime(2026, 3, 14 - i),
+              ),
+          ],
+        ),
+      );
+      await pump(tester);
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2;
+      // Any overflow fails the test.
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('transaction-income-i-0')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('the period total is right-aligned', (tester) async {
       when(() => bloc.state).thenReturn(ready());
       await pump(tester);
       expectTotalAtRightEdge(tester);
     });
+
+    for (final width in [393.0, 375.0]) {
+      testWidgets('"104 spendings · Last 3 months" is not cut off next to a '
+          '6-digit total at ${width.toInt()} px', (tester) async {
+        when(() => bloc.state).thenReturn(
+          ready(
+            withSpendings: [
+              for (var i = 0; i < 104; i++)
+                SpendingEntity(
+                  id: 's-$i',
+                  category: SpendingCategory.food,
+                  amount: 1821.5,
+                  description: 'Lunch',
+                  date: DateTime(2026, 3, 14, 12 - i * 12),
+                ),
+            ],
+          ),
+        );
+        await pump(tester, kind: TransactionKind.spending, appFont: true);
+        tester.view.physicalSize = Size(width * 3, 873 * 3);
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'period-last3Months');
+
+        expect(
+          text(tester, 'transactions-count'),
+          '104 spendings · Last 3 months',
+        );
+        expect(text(tester, 'transactions-total'), '-Rs. 189,436');
+        final label = tester.renderObject<RenderParagraph>(
+          find.byKey(const ValueKey('transactions-count')),
+        );
+        expect(label.didExceedMaxLines, isFalse);
+        expectTotalAtRightEdge(tester);
+      });
+    }
 
     testWidgets('a short total (Rs. 0) is right-aligned too', (tester) async {
       when(

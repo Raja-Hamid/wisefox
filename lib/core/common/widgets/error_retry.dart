@@ -46,7 +46,7 @@ class ErrorRetry extends StatelessWidget {
             Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20.r),
-                gradient: LinearGradient(
+                gradient: const LinearGradient(
                   colors: AppColors.roundedButtonGradient,
                 ),
               ),

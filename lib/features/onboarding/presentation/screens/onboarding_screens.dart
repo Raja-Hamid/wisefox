@@ -120,7 +120,7 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
                     child: Text(
                       'Skip',
                       style: TextStyle(
-                        color: AppColors.purple,
+                        color: AppColors.linkPurple,
                         fontSize: 16.sp,
                       ),
                     ),
@@ -135,7 +135,7 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
                         width: 60.r,
                         height: 60.r,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(
+                        decoration: const BoxDecoration(
                           color: AppColors.blue,
                           shape: BoxShape.circle,
                         ),
@@ -143,7 +143,7 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
                           AppAssets.arrowRight,
                           width: 24.r,
                           height: 24.r,
-                          colorFilter: ColorFilter.mode(
+                          colorFilter: const ColorFilter.mode(
                             AppColors.offWhite,
                             BlendMode.srcIn,
                           ),
@@ -187,7 +187,7 @@ class _OnboardingPageView extends StatelessWidget {
           style: TextStyle(
             color: AppColors.black,
             fontSize: 22.sp,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ],

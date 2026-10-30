@@ -34,7 +34,7 @@ class SettingsScreen extends StatefulWidget {
 
   /// The grey of iOS grouped-list headers and footers: about 5:1 on
   /// eggWhite (AppColors.darkGrey is just under 4.5:1).
-  static const sectionTextColor = Color(0xFF6D6D72);
+  static const sectionTextColor = AppColors.sectionGrey;
 
   /// Section headers: small grey capitals, as in iOS Settings.
   static TextStyle headerStyle() => TextStyle(
@@ -89,7 +89,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: AppColors.white,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         fontSize: 22.sp,
                       ),
                       textAlign: TextAlign.center,
@@ -289,7 +289,7 @@ class _CurrencySymbol extends StatelessWidget {
       width: 28.r,
       height: 28.r,
       padding: EdgeInsets.all(3.r),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.lightPurple,
         shape: BoxShape.circle,
       ),

@@ -15,27 +15,32 @@ class GradientSegmentedControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // No fixed height: each segment is at least 44 px tall (the minimum
+    // tap target), so the bar keeps that on short screens too.
     return Container(
-      height: 60.h,
       width: double.infinity,
       padding: EdgeInsets.all(5.r),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xff01306A), Color(0xff015FD0)],
+        gradient: const LinearGradient(
+          colors: [AppColors.segmentDark, AppColors.segmentLight],
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),
         borderRadius: BorderRadius.circular(15.r),
       ),
       child: CupertinoSlidingSegmentedControl(
-        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
-        thumbColor: Color(0xffFFFBFC),
+        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 3.h),
+        thumbColor: AppColors.lightGreyish,
         backgroundColor: Colors.transparent,
         groupValue: selectedSegment,
         onValueChanged: onValueChanged,
         children: <String, Widget>{
           'Income': Container(
-            padding: EdgeInsets.all(10.r),
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimensionCupertino,
+            ),
+            alignment: Alignment.center,
+            padding: EdgeInsets.symmetric(horizontal: 10.r),
             child: Text(
               'Income',
               style: TextStyle(
@@ -48,7 +53,11 @@ class GradientSegmentedControl extends StatelessWidget {
             ),
           ),
           'Spendings': Container(
-            padding: EdgeInsets.all(10.r),
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimensionCupertino,
+            ),
+            alignment: Alignment.center,
+            padding: EdgeInsets.symmetric(horizontal: 10.r),
             child: Text(
               'Spendings',
               style: TextStyle(

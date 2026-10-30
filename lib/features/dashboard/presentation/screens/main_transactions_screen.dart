@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -105,7 +106,7 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
           style: TextStyle(
             color: AppColors.lightBlack,
             fontSize: 25.sp,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),
@@ -131,7 +132,11 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
             return Stack(
               children: [
                 _content(context, state),
-                Positioned(right: 20.w, bottom: 20.h, child: _addButton()),
+                Positioned(
+                  right: 20.w,
+                  bottom: _addButtonInset,
+                  child: _addButton(),
+                ),
               ],
             );
           },
@@ -233,14 +238,20 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
           )
         else
           SliverPadding(
-            // Bottom room so the + button never covers the last row.
-            padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, 100.h),
+            // Bottom room so the last row scrolls clear of the + button
+            // (its inset, its size and a gap), on any screen size.
+            padding: EdgeInsets.fromLTRB(
+              20.w,
+              0,
+              20.w,
+              _addButtonInset + _addButtonSize + 16.h,
+            ),
             sliver: SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: 16.w,
                 mainAxisSpacing: 16.h,
-                mainAxisExtent: 170.h,
+                mainAxisExtent: _cardExtent(context),
               ),
               delegate: SliverChildBuilderDelegate(childCount: count, (
                 context,
@@ -289,6 +300,17 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
     }
   }
 
+  /// A card's height: 170.h, plus what its four lines of text (about 80.sp
+  /// at 1x) gain at the user's text size, so large text never overflows it.
+  double _cardExtent(BuildContext context) {
+    final text = 80.sp;
+    return 170.h + MediaQuery.textScalerOf(context).scale(text) - text;
+  }
+
+  /// The + button's diameter and its distance from the bottom edge.
+  double get _addButtonSize => 60.r;
+  double get _addButtonInset => 20.h;
+
   Widget _addButton() {
     final spendings = !_isIncome;
     return Builder(
@@ -296,17 +318,24 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
           (context) => Semantics(
             button: true,
             label: spendings ? 'Add spending' : 'Add income',
+            // The child's semantics are excluded, so the tap is declared
+            // here.
+            onTap:
+                () => _add(
+                  context,
+                  _currencyOf(context.read<DashboardBloc>().state),
+                ),
             excludeSemantics: true,
             child: Container(
-              height: 60.r,
-              width: 60.r,
+              height: _addButtonSize,
+              width: _addButtonSize,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(30.r),
                 border: Border.all(
                   color:
                       spendings
-                          ? const Color(0xffB87CD2).withValues(alpha: 0.45)
-                          : const Color(0xff367C2D).withValues(alpha: 0.15),
+                          ? AppColors.purple.withValues(alpha: 0.45)
+                          : AppColors.green.withValues(alpha: 0.15),
                 ),
               ),
               child: CupertinoButton(
@@ -315,8 +344,8 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
                 sizeStyle: CupertinoButtonSize.large,
                 color:
                     spendings
-                        ? const Color(0xffB87CD2).withValues(alpha: 0.40)
-                        : const Color(0xffA5EA75),
+                        ? AppColors.purple.withValues(alpha: 0.40)
+                        : AppColors.lightGreen,
                 borderRadius: BorderRadius.circular(30.r),
                 onPressed:
                     () => _add(
@@ -325,10 +354,7 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
                     ),
                 child: Icon(
                   CupertinoIcons.add,
-                  color:
-                      spendings
-                          ? const Color(0xffB87CD2)
-                          : const Color(0xff4EA016),
+                  color: spendings ? AppColors.purple : AppColors.mediumGreen,
                   size: 30.sp,
                 ),
               ),
@@ -490,7 +516,8 @@ class _PeriodChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 36.h,
+      // Tall enough for the 44 px tap targets around the 36.h pills.
+      height: math.max(36.h, kMinInteractiveDimensionCupertino),
       // Five chips: built eagerly, so every one is reachable.
       child: SingleChildScrollView(
         key: const ValueKey('transactions-periods'),
@@ -514,30 +541,36 @@ class _PeriodChips extends StatelessWidget {
       button: true,
       selected: isSelected,
       label: period.label,
+      // The child's semantics are excluded, so the tap is declared here.
+      onTap: () => onSelected(period),
       excludeSemantics: true,
       child: GestureDetector(
         key: ValueKey('period-${period.name}'),
         behavior: HitTestBehavior.opaque,
         onTap: () => onSelected(period),
-        child: Container(
-          alignment: Alignment.center,
-          padding: EdgeInsets.symmetric(horizontal: 14.w),
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.darkBlue : AppColors.white,
-            border: Border.all(
-              color:
-                  isSelected
-                      ? AppColors.darkBlue
-                      : AppColors.darkGrey.withValues(alpha: 0.3),
+        // A 44 px tall target around the 36.h pill.
+        child: Center(
+          child: Container(
+            height: 36.h,
+            alignment: Alignment.center,
+            padding: EdgeInsets.symmetric(horizontal: 14.w),
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.darkBlue : AppColors.white,
+              border: Border.all(
+                color:
+                    isSelected
+                        ? AppColors.darkBlue
+                        : AppColors.darkGrey.withValues(alpha: 0.3),
+              ),
+              borderRadius: BorderRadius.circular(18.r),
             ),
-            borderRadius: BorderRadius.circular(18.r),
-          ),
-          child: Text(
-            period.label,
-            style: TextStyle(
-              color: isSelected ? AppColors.white : AppColors.lightBlack,
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w600,
+            child: Text(
+              period.label,
+              style: TextStyle(
+                color: isSelected ? AppColors.white : AppColors.lightBlack,
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),
@@ -562,39 +595,43 @@ class _SummaryHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            '$count $noun · ${period.label}',
-            key: const ValueKey('transactions-count'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: AppColors.grey, fontSize: 13.sp),
-          ),
-        ),
-        SizedBox(width: 10.w),
-        Flexible(
-          // Align fills the Flexible's share of the row, so the total sits
-          // at the right edge; FittedBox only shrinks a very long amount.
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                total,
-                key: const ValueKey('transactions-total'),
-                maxLines: 1,
-                style: TextStyle(
-                  color: AppColors.lightBlack,
-                  fontSize: 18.sp,
-                  fontWeight: FontWeight.w700,
+    // The total keeps its natural width (up to 55% of the row, then it
+    // shrinks), and the label takes everything else, so "104 spendings ·
+    // Last 3 months" is cut only when the two really don't fit.
+    return LayoutBuilder(
+      builder:
+          (context, constraints) => Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$count $noun · ${period.label}',
+                  key: const ValueKey('transactions-count'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AppColors.grey, fontSize: 13.sp),
                 ),
               ),
-            ),
+              SizedBox(width: 10.w),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.55,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    total,
+                    key: const ValueKey('transactions-total'),
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: AppColors.lightBlack,
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
     );
   }
 }

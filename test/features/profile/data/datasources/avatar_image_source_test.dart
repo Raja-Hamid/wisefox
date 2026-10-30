@@ -1,5 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mocktail/mocktail.dart';
@@ -111,6 +114,69 @@ void main() {
     test('a cancelled pick is null', () async {
       stubPick(null);
       expect(await source.pick(AvatarSourceKind.camera), isNull);
+    });
+  });
+
+  group('retrieveLost', () {
+    late MockImagePicker picker;
+    final png = Uint8List.fromList([
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, //
+    ]);
+
+    setUp(() => picker = MockImagePicker());
+
+    void stubLost(LostDataResponse response) =>
+        when(() => picker.retrieveLostData()).thenAnswer((_) async => response);
+
+    test('returns the photo Android kept after destroying the app', () async {
+      stubLost(LostDataResponse(file: XFile.fromData(png)));
+      final source = ImagePickerAvatarSource(
+        picker: picker,
+        canLosePicks: true,
+      );
+      final lost = await source.retrieveLost();
+      expect(lost!.bytes, png);
+      expect(lost.contentType, 'image/png');
+    });
+
+    test('nothing lost, or only a lost error, is null', () async {
+      final source = ImagePickerAvatarSource(
+        picker: picker,
+        canLosePicks: true,
+      );
+      stubLost(LostDataResponse.empty());
+      expect(await source.retrieveLost(), isNull);
+      stubLost(
+        LostDataResponse(
+          exception: PlatformException(code: 'camera_access_denied'),
+          type: RetrieveType.image,
+        ),
+      );
+      expect(await source.retrieveLost(), isNull);
+    });
+
+    test('is never asked off Android', () async {
+      final source = ImagePickerAvatarSource(
+        picker: picker,
+        canLosePicks: false,
+      );
+      expect(await source.retrieveLost(), isNull);
+      verifyNever(() => picker.retrieveLostData());
+    });
+
+    test('defaults to Android only', () async {
+      stubLost(LostDataResponse(file: XFile.fromData(png)));
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      expect(
+        await ImagePickerAvatarSource(picker: picker).retrieveLost(),
+        isNull,
+      );
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(
+        await ImagePickerAvatarSource(picker: picker).retrieveLost(),
+        isNotNull,
+      );
     });
   });
 }

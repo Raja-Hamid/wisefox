@@ -124,8 +124,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
 
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
-  Color get _accent =>
-      _isIncome ? const Color(0xff4EA016) : const Color(0xffB87CD2);
+  Color get _accent => _isIncome ? AppColors.mediumGreen : AppColors.purple;
 
   bool get _hasCategory =>
       _isIncome ? _incomeType != null : _spendingCategory != null;
@@ -279,7 +278,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
       // The keyboard inset goes on the outer padding, so the scroll viewport
       // ends above the keyboard and a focused field scrolls into view.
       padding: EdgeInsets.fromLTRB(20.r, 20.r, 20.r, keyboard),
-      decoration: BoxDecoration(color: AppColors.eggWhite),
+      decoration: const BoxDecoration(color: AppColors.eggWhite),
       child: Form(
         key: _formKey,
         autovalidateMode:
@@ -305,7 +304,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               style: TextStyle(
                 color: AppColors.black,
                 fontSize: 24.sp,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
               ),
             ),
             SizedBox(height: 10.h),
@@ -470,12 +469,17 @@ class _CategoryChip extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      // The child's semantics are excluded, so the tap is declared here.
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimensionCupertino,
+          ),
           padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
           decoration: BoxDecoration(
             color:

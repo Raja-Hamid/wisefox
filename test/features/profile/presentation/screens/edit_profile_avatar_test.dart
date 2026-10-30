@@ -27,18 +27,27 @@ class MockProfileBloc extends MockBloc<ProfileEvent, ProfileState>
 class MockProfileRepository extends Mock implements ProfileRepository {}
 
 /// Returns [result] (or throws [error]) and records every requested source.
+/// [lost] (or [lostError]) is what an Android restart left behind.
 class FakeAvatarImageSource implements AvatarImageSource {
   final PickedAvatar? result;
   final Object? error;
+  final PickedAvatar? lost;
+  final Object? lostError;
   final requested = <AvatarSourceKind>[];
 
-  FakeAvatarImageSource({this.result, this.error});
+  FakeAvatarImageSource({this.result, this.error, this.lost, this.lostError});
 
   @override
   Future<PickedAvatar?> pick(AvatarSourceKind kind) async {
     requested.add(kind);
     if (error != null) throw error!;
     return result;
+  }
+
+  @override
+  Future<PickedAvatar?> retrieveLost() async {
+    if (lostError != null) throw lostError!;
+    return lost;
   }
 }
 
@@ -50,6 +59,9 @@ class _DeferredAvatarImageSource implements AvatarImageSource {
 
   @override
   Future<PickedAvatar?> pick(AvatarSourceKind kind) => future;
+
+  @override
+  Future<PickedAvatar?> retrieveLost() async => null;
 }
 
 final _pngBytes = Uint8List.fromList(const [
@@ -222,6 +234,61 @@ void main() {
       await tester.pumpAndSettle();
       expect(source.requested, isEmpty);
       verify(() => bloc.add(const AvatarRemoved())).called(1);
+    });
+  });
+
+  group('photo lost to an Android restart', () {
+    testWidgets('is uploaded when the screen opens', (tester) async {
+      usePhoneSize(tester);
+      when(() => bloc.state).thenReturn(ready);
+      await tester.pumpApp(
+        EditProfileScreen(
+          imageSource: FakeAvatarImageSource(
+            lost: PickedAvatar(bytes: _pngBytes, contentType: 'image/png'),
+          ),
+        ),
+        blocs: providers(),
+      );
+      await tester.pumpAndSettle();
+      verify(
+        () =>
+            bloc.add(AvatarChanged(bytes: _pngBytes, contentType: 'image/png')),
+      ).called(1);
+    });
+
+    testWidgets('nothing to recover, or a failed read, sends nothing', (
+      tester,
+    ) async {
+      usePhoneSize(tester);
+      when(() => bloc.state).thenReturn(ready);
+      for (final source in [
+        FakeAvatarImageSource(),
+        FakeAvatarImageSource(lostError: PlatformException(code: 'x')),
+      ]) {
+        await tester.pumpApp(
+          EditProfileScreen(key: UniqueKey(), imageSource: source),
+          blocs: providers(),
+        );
+        await tester.pumpAndSettle();
+      }
+      verifyNever(() => bloc.add(any()));
+      expect(find.byType(CupertinoAlertDialog), findsNothing);
+    });
+
+    testWidgets('is dropped once the session ended', (tester) async {
+      usePhoneSize(tester);
+      when(() => bloc.state).thenReturn(ready);
+      when(() => bloc.isClosed).thenReturn(true);
+      await tester.pumpApp(
+        EditProfileScreen(
+          imageSource: FakeAvatarImageSource(
+            lost: PickedAvatar(bytes: _pngBytes, contentType: 'image/png'),
+          ),
+        ),
+        blocs: providers(),
+      );
+      await tester.pumpAndSettle();
+      verifyNever(() => bloc.add(any()));
     });
   });
 

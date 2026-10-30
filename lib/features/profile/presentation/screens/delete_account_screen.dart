@@ -107,7 +107,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: AppColors.white,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         fontSize: 22.sp,
                       ),
                       textAlign: TextAlign.center,
@@ -190,54 +190,58 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                         ),
                       SizedBox(height: 20.h),
                       Text.rich(
-                        TextSpan(
+                        const TextSpan(
                           text: 'Type ',
                           children: [
                             TextSpan(
                               text: DeleteAccountScreen.confirmationWord,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: TextStyle(fontWeight: FontWeight.w700),
                             ),
-                            const TextSpan(text: ' to confirm.'),
+                            TextSpan(text: ' to confirm.'),
                           ],
                         ),
                         style: textStyle,
                       ),
                       SizedBox(height: 10.h),
-                      CupertinoTextField(
-                        key: const ValueKey('delete-confirm-field'),
-                        controller: _controller,
-                        placeholder: DeleteAccountScreen.confirmationWord,
-                        // When the keyboard opens, the field scrolls into
-                        // view with this much room below it, so the hint and
-                        // the button stay above the keyboard too.
-                        scrollPadding: EdgeInsets.fromLTRB(
-                          20,
-                          20,
-                          20,
-                          DeleteAccountScreen.revealBelowField.h,
+                      // At least 44 px tall, also on short screens where 12.h shrinks.
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: kMinInteractiveDimensionCupertino,
                         ),
-                        // enableSuggestions stays on: turning it off makes
-                        // Android use a visible-password keyboard, which
-                        // ignores the capitalization below.
-                        autocorrect: false,
-                        textCapitalization: TextCapitalization.characters,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _delete(),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 14.w,
-                          vertical: 12.h,
-                        ),
-                        style: textStyle.copyWith(fontSize: 16.sp),
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: BorderRadius.circular(12.r),
-                          border: Border.all(
-                            color:
-                                _confirmed
-                                    ? CupertinoColors.destructiveRed
-                                    : AppColors.offWhite,
+                        child: CupertinoTextField(
+                          key: const ValueKey('delete-confirm-field'),
+                          controller: _controller,
+                          placeholder: DeleteAccountScreen.confirmationWord,
+                          // When the keyboard opens, the field scrolls into
+                          // view with this much room below it, so the hint and
+                          // the button stay above the keyboard too.
+                          scrollPadding: EdgeInsets.fromLTRB(
+                            20,
+                            20,
+                            20,
+                            DeleteAccountScreen.revealBelowField.h,
+                          ),
+                          // enableSuggestions stays on: turning it off makes
+                          // Android use a visible-password keyboard, which
+                          // ignores the capitalization below.
+                          autocorrect: false,
+                          textCapitalization: TextCapitalization.characters,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _delete(),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 14.w,
+                            vertical: 12.h,
+                          ),
+                          style: textStyle.copyWith(fontSize: 16.sp),
+                          decoration: BoxDecoration(
+                            color: AppColors.white,
+                            borderRadius: BorderRadius.circular(12.r),
+                            border: Border.all(
+                              color:
+                                  _confirmed
+                                      ? CupertinoColors.destructiveRed
+                                      : AppColors.offWhite,
+                            ),
                           ),
                         ),
                       ),

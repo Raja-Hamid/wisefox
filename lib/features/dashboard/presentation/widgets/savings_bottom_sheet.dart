@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wisefox/core/common/widgets/custom_text_field.dart';
@@ -255,7 +257,7 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
       height: MediaQuery.sizeOf(context).height * 0.85,
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(20.r, 20.r, 20.r, 20.r + keyboard),
-      decoration: BoxDecoration(color: AppColors.eggWhite),
+      decoration: const BoxDecoration(color: AppColors.eggWhite),
       child: Form(
         key: _formKey,
         autovalidateMode:
@@ -281,7 +283,7 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
               style: TextStyle(
                 color: AppColors.black,
                 fontSize: 24.sp,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
               ),
             ),
             SizedBox(height: 10.h),
@@ -403,7 +405,8 @@ class _SavingsBottomSheetState extends State<SavingsBottomSheet> {
 
   Widget _categoryChips() {
     return SizedBox(
-      height: 50.h,
+      // Never under the 44 px tap target plus the border, on short screens.
+      height: math.max(50.h, kMinInteractiveDimensionCupertino + 4),
       child: ListView.builder(
         itemCount: SavingsCategory.values.length,
         scrollDirection: Axis.horizontal,

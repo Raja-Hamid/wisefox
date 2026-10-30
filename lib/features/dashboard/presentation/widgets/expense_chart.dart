@@ -122,7 +122,7 @@ class ExpenseChart extends StatelessWidget {
   Widget _bars(double width) {
     final count = math.max(buckets.length, 1);
     final slot = width / count;
-    final barWidth = (slot * 0.5).clamp(4.0, 22.0);
+    final barWidth = (slot * 0.5).clamp(4.w, 22.w);
     final labelHeight = 22.h;
     final maxY = maxYOf(buckets);
     return BarChart(
@@ -186,7 +186,7 @@ class ExpenseChart extends StatelessWidget {
           allowTouchBarBackDraw: true,
           touchExtraThreshold: EdgeInsets.symmetric(
             horizontal: math.max(0, (slot - barWidth) / 2),
-            vertical: 4,
+            vertical: 4.h,
           ),
           touchTooltipData: BarTouchTooltipData(
             getTooltipColor: (_) => AppColors.white,

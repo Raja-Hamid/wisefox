@@ -13,7 +13,7 @@ class RoundedGradientButton extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(25.r),
-        gradient: LinearGradient(colors: AppColors.roundedButtonGradient),
+        gradient: const LinearGradient(colors: AppColors.roundedButtonGradient),
       ),
       padding: EdgeInsets.symmetric(vertical: 5.h),
       child: CupertinoButton(

@@ -18,6 +18,7 @@ import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
 import 'package:wisefox/core/common/widgets/custom_text_field.dart';
 import 'package:wisefox/features/profile/presentation/utils/avatar_url.dart';
 import 'package:wisefox/features/profile/presentation/widgets/close_route.dart';
+import 'package:wisefox/features/profile/presentation/widgets/keyboard_aware.dart';
 
 /// What the camera button's action sheet resolves to.
 enum PhotoAction { camera, gallery, remove }
@@ -68,6 +69,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.initState();
     final profile = context.read<ProfileBloc>().state.profile;
     if (profile != null) _setProfileData(profile);
+    _uploadLostPhoto();
   }
 
   @override
@@ -81,6 +83,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _firstNameController.text = entity.firstName ?? '';
     _lastNameController.text = entity.lastName ?? '';
     _prefilled = true;
+  }
+
+  AvatarImageSource get _imageSource =>
+      widget.imageSource ?? di<AvatarImageSource>();
+
+  /// On Android the system may destroy WiseFox while the camera is open; the
+  /// app then restarts on Home and the photo waits in the picker. Upload it
+  /// the next time this screen opens.
+  Future<void> _uploadLostPhoto() async {
+    final bloc = context.read<ProfileBloc>();
+    final PickedAvatar? picked;
+    try {
+      picked = await _imageSource.retrieveLost();
+    } catch (_) {
+      return; // Nothing to recover is not worth an error dialog.
+    }
+    if (picked == null || bloc.isClosed) return;
+    bloc.add(
+      AvatarChanged(bytes: picked.bytes, contentType: picked.contentType),
+    );
   }
 
   Future<void> _changePhoto(BuildContext context) async {
@@ -111,7 +133,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     final PickedAvatar? picked;
     try {
-      picked = await (widget.imageSource ?? di<AvatarImageSource>()).pick(kind);
+      picked = await _imageSource.pick(kind);
     } catch (e) {
       if (context.mounted) {
         DialogHelpers.showError(
@@ -166,119 +188,135 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       child: BlocBuilder<ProfileBloc, ProfileState>(
         buildWhen: (previous, current) => previous.profile != current.profile,
         builder: (context, state) {
-          return CupertinoPageScaffold(
-            child: BackgroundGradient(
-              child: Stack(
-                children: [
-                  Positioned(
-                    top: MediaQuery.of(context).padding.top + 8.h,
-                    left: 0,
-                    right: 0,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10.w),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          BackChevronButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                          ),
-                          Text(
-                            'Edit Profile',
-                            style: TextStyle(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 22.sp,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          SizedBox(width: 28.w),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.only(top: 100.h),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+          return KeyboardAware(
+            builder:
+                (context, keyboardOpen) => CupertinoPageScaffold(
+                  child: BackgroundGradient(
+                    child: Stack(
                       children: [
-                        _EditableAvatar(
-                          onChangePhoto: () => _changePhoto(context),
-                        ),
-                        SizedBox(height: 25.h),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 30.w),
-                          child: Text(
-                            EditProfileScreen.introText,
-                            style: TextStyle(
-                              color: AppColors.lightGreyish,
-                              fontSize: 14.sp,
-                              fontWeight: FontWeight.w700,
+                        Positioned(
+                          top: MediaQuery.of(context).padding.top + 8.h,
+                          left: 0,
+                          right: 0,
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 10.w),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                BackChevronButton(
+                                  onPressed: () => Navigator.of(context).pop(),
+                                ),
+                                Text(
+                                  'Edit Profile',
+                                  style: TextStyle(
+                                    color: AppColors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 22.sp,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                SizedBox(width: 28.w),
+                              ],
                             ),
-                            textAlign: TextAlign.center,
                           ),
                         ),
-                        SizedBox(height: 45.h),
-                        Expanded(
-                          child: Container(
-                            padding: EdgeInsets.all(30.r),
-                            width: double.infinity,
-                            height: double.infinity,
-                            decoration: BoxDecoration(
-                              color: AppColors.eggWhite,
-                              borderRadius: BorderRadius.only(
-                                topLeft: Radius.circular(30.0.r),
-                                topRight: Radius.circular(30.0.r),
-                              ),
-                            ),
-                            child: SingleChildScrollView(
-                              child: Form(
-                                key: _formKey,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    CustomTextField(
-                                      title: 'First Name',
-                                      hintedText: 'Enter your first name',
-                                      controller: _firstNameController,
-                                      prefixIcon: CupertinoIcons.person,
-                                      keyboardType: TextInputType.name,
-                                      textInputAction: TextInputAction.next,
-                                      autofillHints: const [
-                                        AutofillHints.givenName,
-                                      ],
-                                      validator: Validators.validateName,
+                        // With the keyboard open the header art is dropped and the
+                        // form card moves up under the title, so on a short screen
+                        // the focused field still has room above the keyboard.
+                        Padding(
+                          padding: EdgeInsets.only(
+                            top: keyboardOpen ? compactFormTop(context) : 100.h,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              if (!keyboardOpen) ...[
+                                _EditableAvatar(
+                                  onChangePhoto: () => _changePhoto(context),
+                                ),
+                                SizedBox(height: 25.h),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 30.w,
+                                  ),
+                                  child: Text(
+                                    EditProfileScreen.introText,
+                                    style: TextStyle(
+                                      color: AppColors.lightGreyish,
+                                      fontSize: 14.sp,
+                                      fontWeight: FontWeight.w700,
                                     ),
-                                    SizedBox(height: 15.h),
-                                    CustomTextField(
-                                      title: 'Last Name',
-                                      hintedText: 'Enter your last name',
-                                      controller: _lastNameController,
-                                      prefixIcon: CupertinoIcons.person,
-                                      keyboardType: TextInputType.name,
-                                      textInputAction: TextInputAction.done,
-                                      autofillHints: const [
-                                        AutofillHints.familyName,
-                                      ],
-                                      validator: Validators.validateName,
-                                      onSubmitted: (_) => _submit(context),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                                SizedBox(height: 45.h),
+                              ],
+                              Expanded(
+                                child: Container(
+                                  padding: EdgeInsets.all(30.r),
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.eggWhite,
+                                    borderRadius: BorderRadius.only(
+                                      topLeft: Radius.circular(30.0.r),
+                                      topRight: Radius.circular(30.0.r),
                                     ),
-                                    SizedBox(height: 30.h),
-                                    RoundedGradientButton(
-                                      title: 'Update',
-                                      onPressed: () => _submit(context),
+                                  ),
+                                  child: SingleChildScrollView(
+                                    child: Form(
+                                      key: _formKey,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          CustomTextField(
+                                            title: 'First Name',
+                                            hintedText: 'Enter your first name',
+                                            controller: _firstNameController,
+                                            prefixIcon: CupertinoIcons.person,
+                                            keyboardType: TextInputType.name,
+                                            textInputAction:
+                                                TextInputAction.next,
+                                            autofillHints: const [
+                                              AutofillHints.givenName,
+                                            ],
+                                            validator: Validators.validateName,
+                                          ),
+                                          SizedBox(height: 15.h),
+                                          CustomTextField(
+                                            title: 'Last Name',
+                                            hintedText: 'Enter your last name',
+                                            controller: _lastNameController,
+                                            prefixIcon: CupertinoIcons.person,
+                                            keyboardType: TextInputType.name,
+                                            textInputAction:
+                                                TextInputAction.done,
+                                            autofillHints: const [
+                                              AutofillHints.familyName,
+                                            ],
+                                            validator: Validators.validateName,
+                                            onSubmitted:
+                                                (_) => _submit(context),
+                                          ),
+                                          SizedBox(height: 30.h),
+                                          RoundedGradientButton(
+                                            title: 'Update',
+                                            onPressed: () => _submit(context),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
+                ),
           );
         },
       ),
@@ -334,18 +372,27 @@ class _EditableAvatar extends StatelessWidget {
                 label: 'Change profile photo',
                 child: GestureDetector(
                   key: const ValueKey('edit-profile-photo'),
+                  behavior: HitTestBehavior.opaque,
                   onTap: busy ? null : onChangePhoto,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.white,
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.all(5.r),
-                      child: Icon(
-                        CupertinoIcons.camera_fill,
-                        color: AppColors.black,
-                        size: 20.sp,
+                  // A 44 px target that reaches up and left over the
+                  // avatar; the small white badge stays in the corner.
+                  child: SizedBox.square(
+                    dimension: kMinInteractiveDimensionCupertino,
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.white,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.all(5.r),
+                          child: Icon(
+                            CupertinoIcons.camera_fill,
+                            color: AppColors.black,
+                            size: 20.sp,
+                          ),
+                        ),
                       ),
                     ),
                   ),

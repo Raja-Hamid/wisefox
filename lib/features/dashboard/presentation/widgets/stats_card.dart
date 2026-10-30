@@ -21,8 +21,8 @@ class StatsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20.r),
         gradient: LinearGradient(
           colors: [
-            const Color(0xFF0165DD).withValues(alpha: 0.89),
-            const Color(0xFF013677).withValues(alpha: 0.93),
+            AppColors.blue.withValues(alpha: 0.89),
+            AppColors.cardNavy.withValues(alpha: 0.93),
           ],
         ),
       ),
@@ -32,7 +32,7 @@ class StatsCard extends StatelessWidget {
 }
 
 /// Red for a change in the wrong direction (more spending, less income).
-Color get statsBadColor => const Color(0xffFF9C9C);
+const Color statsBadColor = AppColors.softRed;
 
 /// A share such as `33.3%` or `50%` (one decimal, dropped when it is 0).
 String formatPercent(double percent) {

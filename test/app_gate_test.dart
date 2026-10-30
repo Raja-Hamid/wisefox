@@ -33,24 +33,6 @@ class _PushCounter extends NavigatorObserver {
 
 const _shellText = 'SHELL';
 
-/// testWidgets that ignores RenderFlex overflow reports: the test font is
-/// wider than Plus Jakarta Sans, and the splash/onboarding/auth layouts use
-/// fixed sizes (their layout is Phase 3 work).
-void gateTest(String description, Future<void> Function(WidgetTester) body) {
-  testWidgets(description, (tester) async {
-    final original = FlutterError.onError;
-    FlutterError.onError = (details) {
-      if (details.exceptionAsString().contains('overflowed')) return;
-      original?.call(details);
-    };
-    try {
-      await body(tester);
-    } finally {
-      FlutterError.onError = original;
-    }
-  });
-}
-
 void main() {
   late _MockSessionBloc session;
   late _MockAuthBloc auth;
@@ -120,13 +102,15 @@ void main() {
   );
   const unauthenticated = SessionState(status: SessionStatus.unauthenticated);
 
-  gateTest('the splash waits while the session is unknown', (tester) async {
+  testWidgets('the splash waits while the session is unknown', (tester) async {
     await pumpGate(tester);
     await tester.pump(const Duration(seconds: 2));
     expect(find.byType(SplashScreen), findsOneWidget);
   });
 
-  gateTest('first launch without a session shows Onboarding', (tester) async {
+  testWidgets('first launch without a session shows Onboarding', (
+    tester,
+  ) async {
     await pumpGate(tester);
     await setStatus(tester, unauthenticated);
     expect(find.byType(OnboardingScreens), findsOneWidget);
@@ -134,7 +118,7 @@ void main() {
     expect(rootNavigator(tester).canPop(), isFalse);
   });
 
-  gateTest('a later launch without a session shows Sign In', (tester) async {
+  testWidgets('a later launch without a session shows Sign In', (tester) async {
     store.seen = true;
     await pumpGate(tester);
     await setStatus(tester, unauthenticated);
@@ -143,7 +127,7 @@ void main() {
     expect(rootNavigator(tester).canPop(), isFalse);
   });
 
-  gateTest('a session resolved before the first frame still routes', (
+  testWidgets('a session resolved before the first frame still routes', (
     tester,
   ) async {
     await pumpGate(tester, initial: authenticated);
@@ -151,7 +135,7 @@ void main() {
     expect(find.text(_shellText), findsOneWidget);
   });
 
-  gateTest('Skip marks onboarding seen and replaces it with Sign In', (
+  testWidgets('Skip marks onboarding seen and replaces it with Sign In', (
     tester,
   ) async {
     await pumpGate(tester);
@@ -163,14 +147,16 @@ void main() {
     expect(rootNavigator(tester).canPop(), isFalse);
   });
 
-  gateTest('authenticated opens the shell as the only route', (tester) async {
+  testWidgets('authenticated opens the shell as the only route', (
+    tester,
+  ) async {
     await pumpGate(tester);
     await setStatus(tester, authenticated);
     expect(find.text(_shellText), findsOneWidget);
     expect(rootNavigator(tester).canPop(), isFalse);
   });
 
-  gateTest('a token refresh or userUpdated causes no navigation', (
+  testWidgets('a token refresh or userUpdated causes no navigation', (
     tester,
   ) async {
     final counter = _PushCounter();
@@ -200,7 +186,7 @@ void main() {
     expect(counter.pushes, pushesWithShell);
   });
 
-  gateTest('sign-out shows Sign In as the only route, never Onboarding', (
+  testWidgets('sign-out shows Sign In as the only route, never Onboarding', (
     tester,
   ) async {
     // Even if the flag was somehow lost, leaving a session goes to Sign In.
@@ -213,7 +199,7 @@ void main() {
     expect(rootNavigator(tester).canPop(), isFalse);
   });
 
-  gateTest('recovering stays put; finishing the reset opens the shell', (
+  testWidgets('recovering stays put; finishing the reset opens the shell', (
     tester,
   ) async {
     store.seen = true;
@@ -228,7 +214,9 @@ void main() {
     expect(find.text(_shellText), findsOneWidget);
   });
 
-  gateTest('abandoning a reset stays on the signed-out stack', (tester) async {
+  testWidgets('abandoning a reset stays on the signed-out stack', (
+    tester,
+  ) async {
     store.seen = true;
     final counter = _PushCounter();
     await pumpGate(tester, observers: [counter]);
@@ -258,7 +246,7 @@ void main() {
       ),
     );
 
-    gateTest('a session-opening sign-up flags the welcome, even after '
+    testWidgets('a session-opening sign-up flags the welcome, even after '
         'the gate left Sign Up', (tester) async {
       await pumpGate(tester);
       // The session usually opens before the sign-up result arrives.
@@ -268,7 +256,9 @@ void main() {
       verify(() => session.add(const SignUpCompleted())).called(1);
     });
 
-    gateTest('a sign-up that needs confirmation flags nothing', (tester) async {
+    testWidgets('a sign-up that needs confirmation flags nothing', (
+      tester,
+    ) async {
       await pumpGate(tester);
       await setStatus(tester, unauthenticated);
       authStates.add(signUp(1, needsConfirmation: true));

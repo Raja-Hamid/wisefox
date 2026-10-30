@@ -101,7 +101,7 @@ class _RoundedTextFieldState extends State<RoundedTextField> {
         widget.icon != null
             ? SvgPicture.asset(
               widget.icon!,
-              colorFilter: ColorFilter.mode(
+              colorFilter: const ColorFilter.mode(
                 AppColors.offWhite,
                 BlendMode.srcIn,
               ),
@@ -134,58 +134,68 @@ class _RoundedTextFieldState extends State<RoundedTextField> {
             // the placeholder is gone, so the hint becomes the label.
             Semantics(
               label: (state.value ?? '').isEmpty ? null : widget.hintText,
-              child: CupertinoTextField(
-                controller: widget.controller,
-                obscureText: toggle ? _isObscure : widget.obscureText,
-                keyboardType: widget.keyboardType,
-                textInputAction: widget.textInputAction,
-                inputFormatters: widget.inputFormatters,
-                autofillHints: widget.autofillHints ?? const <String>[],
-                onChanged: widget.onChanged,
-                onSubmitted: widget.onSubmitted,
-                padding: EdgeInsets.symmetric(vertical: 20.h),
-                decoration: BoxDecoration(
-                  color: AppColors.lightGreen.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(25.r),
-                  border: Border.all(
-                    color:
-                        state.hasError
-                            ? CupertinoColors.systemRed
-                            : AppColors.lightGreen,
-                    width: 1.w,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: kMinInteractiveDimensionCupertino,
+                ),
+                child: CupertinoTextField(
+                  controller: widget.controller,
+                  obscureText: toggle ? _isObscure : widget.obscureText,
+                  keyboardType: widget.keyboardType,
+                  textInputAction: widget.textInputAction,
+                  inputFormatters: widget.inputFormatters,
+                  autofillHints: widget.autofillHints ?? const <String>[],
+                  onChanged: widget.onChanged,
+                  onSubmitted: widget.onSubmitted,
+                  padding: EdgeInsets.symmetric(vertical: 20.h),
+                  decoration: BoxDecoration(
+                    color: AppColors.lightGreen.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(25.r),
+                    border: Border.all(
+                      color:
+                          state.hasError
+                              ? CupertinoColors.systemRed
+                              : AppColors.lightGreen,
+                      width: 1.w,
+                    ),
                   ),
-                ),
-                placeholder: widget.hintText,
-                placeholderStyle: TextStyle(
-                  color: CupertinoColors.white,
-                  fontSize: 14.sp,
-                ),
-                prefix: _prefix(),
-                suffix:
-                    toggle
-                        ? Padding(
-                          padding: EdgeInsets.only(right: 15.w),
-                          child: GestureDetector(
-                            key: const ValueKey('obscure-toggle'),
-                            behavior: HitTestBehavior.opaque,
-                            onTap:
-                                () => setState(() {
-                                  _isObscure = !_isObscure;
-                                }),
-                            child: Icon(
-                              _isObscure
-                                  ? CupertinoIcons.eye_slash
-                                  : CupertinoIcons.eye,
-                              size: 20.sp,
-                              color: CupertinoColors.systemGrey,
-                              semanticLabel:
+                  placeholder: widget.hintText,
+                  placeholderStyle: TextStyle(
+                    color: CupertinoColors.white,
+                    fontSize: 14.sp,
+                  ),
+                  prefix: _prefix(),
+                  suffix:
+                      toggle
+                          ? Padding(
+                            // The 44 px target centres the icon about where
+                            // a 15.w inset put it.
+                            padding: EdgeInsets.only(right: 3.w),
+                            child: GestureDetector(
+                              key: const ValueKey('obscure-toggle'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap:
+                                  () => setState(() {
+                                    _isObscure = !_isObscure;
+                                  }),
+                              child: SizedBox.square(
+                                dimension: kMinInteractiveDimensionCupertino,
+                                child: Icon(
                                   _isObscure
-                                      ? 'Show password'
-                                      : 'Hide password',
+                                      ? CupertinoIcons.eye_slash
+                                      : CupertinoIcons.eye,
+                                  size: 20.sp,
+                                  color: CupertinoColors.systemGrey,
+                                  semanticLabel:
+                                      _isObscure
+                                          ? 'Show password'
+                                          : 'Hide password',
+                                ),
+                              ),
                             ),
-                          ),
-                        )
-                        : null,
+                          )
+                          : null,
+                ),
               ),
             ),
             if (state.hasError)

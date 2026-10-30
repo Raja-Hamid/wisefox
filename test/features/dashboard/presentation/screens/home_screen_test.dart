@@ -389,6 +389,52 @@ void main() {
     expect(textOf('home-total-saved'), r'$1,200');
   });
 
+  testHome('the month figures move to the new month at a rollover with no '
+      'data change', (tester) async {
+    tester.view.physicalSize = const Size(393 * 3, 873 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    var now = DateTime(2026, 3, 31, 23, 59, 30);
+    when(() => bloc.state).thenReturn(
+      ready(
+        user: const UserEntity(firstName: 'A', currency: 'USD'),
+        incomes: [
+          IncomeEntity(
+            id: 'i-1',
+            type: IncomeType.salary,
+            amount: 1000,
+            date: DateTime(2026, 3, 2),
+          ),
+        ],
+        spendings: [
+          SpendingEntity(
+            id: 'x-1',
+            category: SpendingCategory.food,
+            amount: 250,
+            date: DateTime(2026, 3, 10),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpApp(
+      HomeScreen(clock: () => now),
+      blocs: [
+        BlocProvider<DashboardBloc>.value(value: bloc),
+        BlocProvider<ProfileBloc>.value(value: profileBloc),
+      ],
+    );
+    String textOf(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+    expect(textOf('home-month-income'), r'+$1,000');
+    expect(textOf('home-month-spending'), r'-$250');
+
+    now = DateTime(2026, 4, 1, 0, 0, 30);
+    await tester.pump(const Duration(minutes: 1));
+    expect(textOf('home-month-income'), r'$0');
+    expect(textOf('home-month-spending'), r'$0');
+    expect(textOf('home-total-balance'), r'$750');
+  });
+
   group('income carousel', () {
     testHome('shows the 5 most recent with relative times', (tester) async {
       final incomes = [

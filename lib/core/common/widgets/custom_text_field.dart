@@ -118,16 +118,20 @@ class _CustomTextFieldState extends State<CustomTextField> {
   Widget? _suffix() {
     if (widget.obscureText && widget.showObscureToggle) {
       return Padding(
-        padding: EdgeInsets.only(right: 12.w),
+        padding: EdgeInsets.only(right: 2.w),
         child: GestureDetector(
           key: const ValueKey('obscure-toggle'),
           behavior: HitTestBehavior.opaque,
           onTap: () => setState(() => _obscured = !_obscured),
-          child: Icon(
-            _obscured ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
-            size: 20,
-            color: CupertinoColors.systemGrey,
-            semanticLabel: _obscured ? 'Show password' : 'Hide password',
+          // A 44 px target around the 20 px icon.
+          child: SizedBox.square(
+            dimension: kMinInteractiveDimensionCupertino,
+            child: Icon(
+              _obscured ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+              size: 20,
+              color: CupertinoColors.systemGrey,
+              semanticLabel: _obscured ? 'Show password' : 'Hide password',
+            ),
           ),
         ),
       );
@@ -172,45 +176,50 @@ class _CustomTextFieldState extends State<CustomTextField> {
             SizedBox(height: 10.h),
             Semantics(
               label: widget.title,
-              child: CupertinoTextField(
-                controller: _controller,
-                placeholder: widget.hintedText,
-                keyboardType: widget.keyboardType,
-                obscureText: obscure,
-                readOnly: widget.readOnly,
-                onTap: widget.onTap,
-                textInputAction: widget.textInputAction,
-                inputFormatters: widget.inputFormatters,
-                autofillHints: widget.autofillHints ?? const <String>[],
-                onChanged: widget.onChanged,
-                onSubmitted: widget.onSubmitted,
-                padding: EdgeInsets.all(12.r),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  border: Border.all(
-                    color:
-                        state.hasError
-                            ? CupertinoColors.systemRed.withValues(alpha: 0.6)
-                            : AppColors.darkGrey.withValues(alpha: 0.3),
-                  ),
-                  borderRadius: BorderRadius.circular(15.r),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: kMinInteractiveDimensionCupertino,
                 ),
-                prefix:
-                    widget.prefixIcon != null
-                        ? Padding(
-                          padding: EdgeInsets.only(left: 12.w),
-                          child: Icon(
-                            widget.prefixIcon,
-                            size: 20,
-                            color: CupertinoColors.systemGrey,
-                          ),
-                        )
-                        : null,
-                suffix: _suffix(),
-                style: TextStyle(
-                  color: AppColors.black,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w500,
+                child: CupertinoTextField(
+                  controller: _controller,
+                  placeholder: widget.hintedText,
+                  keyboardType: widget.keyboardType,
+                  obscureText: obscure,
+                  readOnly: widget.readOnly,
+                  onTap: widget.onTap,
+                  textInputAction: widget.textInputAction,
+                  inputFormatters: widget.inputFormatters,
+                  autofillHints: widget.autofillHints ?? const <String>[],
+                  onChanged: widget.onChanged,
+                  onSubmitted: widget.onSubmitted,
+                  padding: EdgeInsets.all(12.r),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    border: Border.all(
+                      color:
+                          state.hasError
+                              ? CupertinoColors.systemRed.withValues(alpha: 0.6)
+                              : AppColors.darkGrey.withValues(alpha: 0.3),
+                    ),
+                    borderRadius: BorderRadius.circular(15.r),
+                  ),
+                  prefix:
+                      widget.prefixIcon != null
+                          ? Padding(
+                            padding: EdgeInsets.only(left: 12.w),
+                            child: Icon(
+                              widget.prefixIcon,
+                              size: 20,
+                              color: CupertinoColors.systemGrey,
+                            ),
+                          )
+                          : null,
+                  suffix: _suffix(),
+                  style: TextStyle(
+                    color: AppColors.black,
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ),

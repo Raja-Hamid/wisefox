@@ -170,7 +170,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                               style: TextStyle(
                                 color: AppColors.lightBlack,
                                 fontSize: 25.sp,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
@@ -238,7 +238,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                       horizontal: 12.w,
                       vertical: 4.h,
                     ),
-                    minimumSize: Size(44.r, 32.r),
+                    minimumSize: const Size.square(
+                      kMinInteractiveDimensionCupertino,
+                    ),
                     onPressed: _showCurrent,
                     child: Text(
                       'Back to this ${periodNoun(period.kind)}',
@@ -435,14 +437,14 @@ class _KindSelector extends StatelessWidget {
       padding: EdgeInsets.all(4.r),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xff01306A), Color(0xff015FD0)],
+          colors: [AppColors.segmentDark, AppColors.segmentLight],
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),
         borderRadius: BorderRadius.circular(15.r),
       ),
       child: CupertinoSlidingSegmentedControl<StatsPeriodKind>(
-        thumbColor: const Color(0xffFFFBFC),
+        thumbColor: AppColors.lightGreyish,
         backgroundColor: Colors.transparent,
         groupValue: kind,
         onValueChanged: (value) {
@@ -450,8 +452,12 @@ class _KindSelector extends StatelessWidget {
         },
         children: {
           for (final k in StatsPeriodKind.values)
-            k: Padding(
-              padding: EdgeInsets.symmetric(vertical: 8.h),
+            k: Container(
+              // The minimum tap target, also on short screens.
+              constraints: const BoxConstraints(
+                minHeight: kMinInteractiveDimensionCupertino,
+              ),
+              alignment: Alignment.center,
               child: Text(
                 periodKindLabel(k),
                 key: ValueKey('stats-period-${k.name}'),
@@ -484,22 +490,19 @@ class _PeriodStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget arrow(Key key, IconData icon, String semantics, VoidCallback? on) {
-      return Semantics(
-        label: semantics,
-        button: true,
-        child: CupertinoButton(
-          key: key,
-          padding: EdgeInsets.all(8.r),
-          minimumSize: Size(40.r, 40.r),
-          onPressed: on,
-          child: Icon(
-            icon,
-            size: 22.r,
-            color:
-                on == null
-                    ? AppColors.darkGrey.withValues(alpha: 0.4)
-                    : AppColors.darkBlue,
-          ),
+      return CupertinoButton(
+        key: key,
+        padding: EdgeInsets.zero,
+        minimumSize: const Size.square(kMinInteractiveDimensionCupertino),
+        onPressed: on,
+        child: Icon(
+          icon,
+          size: 22.r,
+          semanticLabel: semantics,
+          color:
+              on == null
+                  ? AppColors.darkGrey.withValues(alpha: 0.4)
+                  : AppColors.darkBlue,
         ),
       );
     }

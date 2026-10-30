@@ -26,7 +26,7 @@ class SplashScreen extends StatelessWidget {
                   style: TextStyle(
                     color: AppColors.offWhite,
                     fontSize: 50.sp,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],

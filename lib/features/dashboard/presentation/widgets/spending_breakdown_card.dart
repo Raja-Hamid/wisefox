@@ -21,7 +21,7 @@ Color spendingCategoryColor(SpendingCategory category) {
     case SpendingCategory.shopping:
       return AppColors.secondaryColor2;
     case SpendingCategory.other:
-      return const Color(0xffFFD580);
+      return AppColors.lightOrange;
   }
 }
 
@@ -78,7 +78,7 @@ class SpendingBreakdownCard extends StatelessWidget {
                     PieChart(
                       key: const ValueKey('spending-donut'),
                       PieChartData(
-                        sectionsSpace: shares.length > 1 ? 2 : 0,
+                        sectionsSpace: shares.length > 1 ? 2.r : 0,
                         centerSpaceRadius: size * 0.32,
                         startDegreeOffset: -90,
                         sections: [

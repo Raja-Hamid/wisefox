@@ -183,7 +183,7 @@ class _ContributionSheetState extends State<ContributionSheet> {
       height: MediaQuery.sizeOf(context).height * 0.85,
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(20.r, 20.r, 20.r, 20.r + keyboard),
-      decoration: BoxDecoration(color: AppColors.eggWhite),
+      decoration: const BoxDecoration(color: AppColors.eggWhite),
       child: Form(
         key: _formKey,
         autovalidateMode:
@@ -209,7 +209,7 @@ class _ContributionSheetState extends State<ContributionSheet> {
               style: TextStyle(
                 color: AppColors.black,
                 fontSize: 24.sp,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
               ),
             ),
             SizedBox(height: 6.h),

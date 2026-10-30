@@ -193,8 +193,8 @@ void main() {
     // Profile opens inside the Home tab; sign out.
     await tester.tap(find.byType(UserAvatar));
     await pumpUntil(tester, find.byType(ProfileScreen));
-    await pumpUntil(tester, find.byKey(const ValueKey('profile-sign-out')));
-    await tester.tap(find.byKey(const ValueKey('profile-sign-out')));
+    // Wait for the page's slide-in to end: the button starts off screen.
+    await tapWhenSteady(tester, find.byKey(const ValueKey('profile-sign-out')));
     // Sign-out asks for confirmation first.
     final confirmSignOut = find.widgetWithText(
       CupertinoDialogAction,

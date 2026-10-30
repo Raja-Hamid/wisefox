@@ -52,7 +52,7 @@ class EmptyState extends StatelessWidget {
               child: Text(
                 actionLabel!,
                 style: TextStyle(
-                  color: AppColors.purple,
+                  color: AppColors.linkPurple,
                   fontSize: 15.sp,
                   fontWeight: FontWeight.w600,
                 ),

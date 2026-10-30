@@ -90,7 +90,7 @@ class SavingsScreen extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _SectionTitle('My Active Savings'),
+                        const _SectionTitle('My Active Savings'),
                         CupertinoButton(
                           key: const ValueKey('savings-add'),
                           padding: EdgeInsets.zero,
@@ -98,7 +98,7 @@ class SavingsScreen extends StatelessWidget {
                           child: Text(
                             '+ Add New',
                             style: TextStyle(
-                              color: AppColors.purple,
+                              color: AppColors.linkPurple,
                               fontSize: 12.sp,
                             ),
                           ),
@@ -159,10 +159,10 @@ class SavingsScreen extends StatelessWidget {
                   if (completed.isNotEmpty) ...[
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 10.h),
-                      sliver: SliverToBoxAdapter(
+                      sliver: const SliverToBoxAdapter(
                         child: _SectionTitle(
                           'Completed',
-                          key: const ValueKey('savings-completed-title'),
+                          key: ValueKey('savings-completed-title'),
                         ),
                       ),
                     ),
@@ -266,7 +266,9 @@ class _Header extends StatelessWidget {
     final total = goals.fold<double>(0, (s, g) => s + g.totalAmount);
     final count = goals.length;
     return GradientCard(
-      height: 280.h,
+      // A minimum, so the card grows on short screens and at large
+      // font sizes instead of overflowing.
+      minHeight: 280.h,
       padding: EdgeInsets.all(20.r),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -277,7 +279,7 @@ class _Header extends StatelessWidget {
             style: TextStyle(
               color: AppColors.offWhite,
               fontSize: 28.sp,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
             ),
           ),
           SizedBox(height: 20.h),
@@ -295,7 +297,7 @@ class _Header extends StatelessWidget {
               padding: EdgeInsets.all(8.r),
               child: SvgPicture.asset(
                 AppAssets.savings,
-                colorFilter: ColorFilter.mode(
+                colorFilter: const ColorFilter.mode(
                   AppColors.lightGreen,
                   BlendMode.srcIn,
                 ),
@@ -312,7 +314,7 @@ class _Header extends StatelessWidget {
               style: TextStyle(
                 color: AppColors.lightGreyish,
                 fontSize: 38.sp,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -334,7 +336,9 @@ class _Header extends StatelessWidget {
             borderRadius: BorderRadius.circular(20.r),
             value: SavingsScreen.overallProgress(goals),
             backgroundColor: AppColors.white.withValues(alpha: 0.3),
-            valueColor: AlwaysStoppedAnimation<Color>(AppColors.lightGreen),
+            valueColor: const AlwaysStoppedAnimation<Color>(
+              AppColors.lightGreen,
+            ),
           ),
         ],
       ),

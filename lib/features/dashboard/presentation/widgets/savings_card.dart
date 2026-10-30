@@ -35,7 +35,7 @@ class SavingsCard extends StatelessWidget {
   });
 
   /// Light red that stays readable on the card's blue gradient.
-  static const Color overdueColor = Color(0xFFFF8A80);
+  static const Color overdueColor = AppColors.lightRed;
 
   /// Saved / total clamped to 0..1; 0 when the total is 0 or not finite.
   static double progressOf(double saved, double total) {
@@ -79,8 +79,8 @@ class SavingsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20.r),
         gradient: LinearGradient(
           colors: [
-            const Color(0xFF0165DD).withValues(alpha: 0.89),
-            const Color(0xFF013677).withValues(alpha: 0.93),
+            AppColors.blue.withValues(alpha: 0.89),
+            AppColors.cardNavy.withValues(alpha: 0.93),
           ],
         ),
       ),
@@ -207,9 +207,7 @@ class SavingsCard extends StatelessWidget {
               stopIndicatorRadius: 20.r,
               borderRadius: BorderRadius.circular(20.r),
               value: progressOf(savedAmount, totalAmount),
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                Color(0xFFA855F7),
-              ),
+              valueColor: const AlwaysStoppedAnimation<Color>(AppColors.violet),
             ),
           ),
         ],

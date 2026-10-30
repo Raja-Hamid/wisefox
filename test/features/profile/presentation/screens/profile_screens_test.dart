@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/features/profile/domain/entities/profile_entity.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
@@ -14,6 +16,7 @@ import 'package:wisefox/features/profile/presentation/screens/edit_profile_scree
 import 'package:wisefox/features/profile/presentation/screens/profile_screen.dart';
 import 'package:wisefox/features/profile/presentation/screens/settings_screen.dart';
 import 'package:wisefox/features/profile/presentation/widgets/profile_feedback_listener.dart';
+import 'package:wisefox/features/profile/presentation/widgets/profile_tile.dart';
 
 import '../../../../helpers/pump_app.dart';
 
@@ -272,6 +275,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.text('Settings are coming soon.'), findsNothing);
+    });
+
+    testWidgets('Edit Profile and the tiles use the brand colours, not the '
+        'system blue', (tester) async {
+      usePhoneSize(tester);
+      when(() => bloc.state).thenReturn(ready);
+      await tester.pumpApp(const ProfileScreen(), blocs: providers());
+
+      final link = tester.renderObject<RenderParagraph>(
+        find.byKey(const ValueKey('profile-edit')),
+      );
+      expect(link.text.style?.color, AppColors.white);
+      final icons = find.descendant(
+        of: find.byType(ProfileTile),
+        matching: find.byType(Icon),
+      );
+      expect(icons, findsNWidgets(4));
+      for (final icon in tester.widgetList<Icon>(icons)) {
+        expect(icon.color, AppColors.darkBlue);
+      }
+
+      await tester.tap(find.byKey(const ValueKey('profile-edit')));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditProfileScreen), findsOneWidget);
     });
   });
 
