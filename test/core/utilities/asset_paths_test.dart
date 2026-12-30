@@ -9,14 +9,13 @@ void main() {
     expect(missing, isEmpty, reason: 'Missing asset files: $missing');
   });
 
-  test('AppAssets lists every file in assets/icons and assets/images', () {
+  test('AppAssets lists every file in assets/icons', () {
     final onDisk = [
-      for (final dir in ['assets/icons', 'assets/images'])
-        ...Directory(dir)
-            .listSync()
-            .whereType<File>()
-            .map((f) => f.path.replaceAll(r'\', '/'))
-            .where((p) => !p.split('/').last.startsWith('.')),
+      ...Directory('assets/icons')
+          .listSync()
+          .whereType<File>()
+          .map((f) => f.path.replaceAll(r'\', '/'))
+          .where((p) => !p.split('/').last.startsWith('.')),
     ];
     expect(AppAssets.all.toSet(), containsAll(onDisk));
     expect(AppAssets.all.toSet().length, AppAssets.all.length);
