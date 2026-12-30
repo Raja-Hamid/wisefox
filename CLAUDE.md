@@ -43,8 +43,8 @@ Run the matching test in `integration_test/` before signing off a change. Each f
 - `Env.validate()` throws a `StateError` without the dart-defines. Copy `env/example.json` to `env/local.ios.json` (`http://127.0.0.1:55321`) and `env/local.android.json` (`http://10.0.2.2:55321`), both gitignored, and add the anon/publishable key from `supabase status`.
 - Cleartext HTTP to the local stack works in Debug builds only.
 - iOS plugins come through Swift Package Manager. There is no Podfile; don't run `pod install`.
-- Android builds need JDK 17 or 21 (`flutter config --jdk-dir=<path>`).
-- As of Flutter 3.50.4, Android builds fail: Flutter requires Gradle 9.3.1, AGP 9.1.1 and Kotlin 2.4.10, and the repo is on 8.14.3 / 8.11.1 / 2.2.20. Use an iOS simulator until the toolchain is upgraded, then remove this bullet.
+- Android release builds need JDK 21 or newer: AGP 9.3.1's lint crashes on 17 (`List.removeLast()`), though debug builds work. Android Studio's bundled Java 25 works: `flutter config --jdk-dir="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`.
+- The Gradle, AGP and Kotlin versions match Flutter 3.50.4's app template (9.5.0 / 9.3.1 / 2.4.20). Flutter refuses to build below its minimums, so check them after a Flutter upgrade.
 - App icons: edit the PNGs in `assets/launcher/`, then run `dart run flutter_launcher_icons`; don't edit the generated files.
 
 ## Local Supabase

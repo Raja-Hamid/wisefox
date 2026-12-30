@@ -117,7 +117,7 @@ The clean-architecture layout and the single `DashboardBloc` stay. Structure onl
 - `supabase db reset`, `supabase test db` and `supabase db lint` all pass.
 - Studio shows 5 tables with RLS on, the trigger and the `avatars` bucket.
 - The app builds with the new id and signs in as the demo user (reaches `BottomNavBar`). The Home dashboard can't render the seeded rows until the Phase 1 model fixes land (enum mapping, `parseAmount`, `duration` → `deadline`), so the dashboard is checked in Phase 1, not here.
-- Building needs JDK 17 or 21 for Android (`flutter config --jdk-dir=<path>`; Android Studio's bundled Java 25 is too new for Gradle 8) and a full Xcode for iOS. The Android toolchain is at Flutter 3.47's minimums: Gradle 8.14.3, AGP 8.11.1, Kotlin 2.2.20, `ndkVersion = flutter.ndkVersion`.
+- Building needs JDK 21 or newer for Android release builds (`flutter config --jdk-dir=<path>`; Android Studio's bundled Java 25 works) and a full Xcode for iOS. The Android toolchain matches Flutter 3.50.4's app template: Gradle 9.5.0, AGP 9.3.1, Kotlin 2.4.20, `ndkVersion = flutter.ndkVersion`.
 - Signing up in the app creates a `profiles` row without any client-side insert.
 
 ## Phase 1 — Core and data-layer correctness

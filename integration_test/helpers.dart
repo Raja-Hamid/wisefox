@@ -36,7 +36,8 @@ Future<void> pumpUntil(
 /// Scrolls [finder] into view and taps it once its position has stopped
 /// moving. On a device the keyboard slides in or out over a few frames and
 /// the form sheets resize with it, so a tap aimed at a position measured
-/// mid-animation can miss.
+/// mid-animation can miss. A keyboard that opens late can also cover the
+/// target without moving it, so it must be hittable too, not just still.
 Future<void> tapWhenSteady(
   WidgetTester tester,
   Finder finder, {
@@ -50,7 +51,8 @@ Future<void> tapWhenSteady(
     await tester.ensureVisible(finder);
     await tester.pump(const Duration(milliseconds: 100));
     final center = tester.getCenter(finder);
-    steady = center == last ? steady + 1 : 0;
+    final hittable = finder.hitTestable().evaluate().isNotEmpty;
+    steady = hittable && center == last ? steady + 1 : 0;
     last = center;
   }
   await tester.tap(finder);
