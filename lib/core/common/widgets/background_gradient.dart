@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
 class BackgroundGradient extends StatelessWidget {

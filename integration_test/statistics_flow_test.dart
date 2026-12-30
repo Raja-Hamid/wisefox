@@ -11,7 +11,7 @@
 // Uses demo@wisefox.test. Run `supabase db reset` before and after; the
 // spending it adds is deleted again, even on failure.
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

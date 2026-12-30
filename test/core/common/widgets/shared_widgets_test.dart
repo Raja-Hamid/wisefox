@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wisefox/core/common/widgets/empty_state.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';

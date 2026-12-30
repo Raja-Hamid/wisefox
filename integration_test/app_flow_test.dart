@@ -12,7 +12,7 @@
 //
 // If a step fails before the deletion, the account is deleted anyway through
 // a separate anon client.
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';

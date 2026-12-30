@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
@@ -52,7 +52,9 @@ class ErrorRetry extends StatelessWidget {
               ),
               child: CupertinoButton(
                 padding: EdgeInsets.symmetric(horizontal: 28.w, vertical: 8.h),
-                minimumSize: Size.zero,
+                minimumSize: const Size.square(
+                  kMinInteractiveDimensionCupertino,
+                ),
                 onPressed: onRetry,
                 child: Text(
                   retryLabel,

@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show LinearProgressIndicator;
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart' show LinearProgressIndicator;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/savings_card.dart';

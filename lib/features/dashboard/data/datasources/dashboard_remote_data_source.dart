@@ -98,26 +98,59 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
     );
   });
 
-  Future<List<Map<String, dynamic>>> _selectIncomes(String uid) =>
-      supabaseClient
-          .from(_incomes)
-          .select()
-          .eq('user_id', uid)
-          .order('date', ascending: false);
+  Future<List<Map<String, dynamic>>> _selectIncomes(String uid) => _selectAll(
+    () => supabaseClient.from(_incomes).select().eq('user_id', uid),
+    orderBy: 'date',
+  );
 
-  Future<List<Map<String, dynamic>>> _selectSpendings(String uid) =>
-      supabaseClient
-          .from(_spendings)
-          .select()
-          .eq('user_id', uid)
-          .order('date', ascending: false);
+  Future<List<Map<String, dynamic>>> _selectSpendings(String uid) => _selectAll(
+    () => supabaseClient.from(_spendings).select().eq('user_id', uid),
+    orderBy: 'date',
+  );
 
-  Future<List<Map<String, dynamic>>> _selectSavings(String uid) =>
-      supabaseClient
-          .from(_savings)
-          .select()
-          .eq('user_id', uid)
-          .order('deadline', ascending: true);
+  Future<List<Map<String, dynamic>>> _selectSavings(String uid) => _selectAll(
+    () => supabaseClient.from(_savings).select().eq('user_id', uid),
+    orderBy: 'deadline',
+    ascending: true,
+  );
+
+  /// Rows asked for per request. The server may return fewer (`max_rows` in
+  /// `supabase/config.toml`), so [_selectAll] never relies on a full page.
+  static const _pageSize = 1000;
+
+  /// Every row of [query], sorted by [orderBy], however many requests that
+  /// takes: PostgREST silently cuts a response at its `max_rows`. The first
+  /// page also asks for the total, so a list that fits needs one request.
+  ///
+  /// `id` breaks ties, so rows with equal [orderBy] values keep their place
+  /// from one page to the next. A row pushed onto the next page by an insert
+  /// between two requests is only kept once.
+  Future<List<Map<String, dynamic>>> _selectAll(
+    PostgrestFilterBuilder<List<Map<String, dynamic>>> Function() query, {
+    required String orderBy,
+    bool ascending = false,
+  }) async {
+    PostgrestTransformBuilder<List<Map<String, dynamic>>> page(int from) =>
+        query()
+            .order(orderBy, ascending: ascending)
+            .order('id', ascending: true)
+            .range(from, from + _pageSize - 1);
+
+    final first = await page(0).count(CountOption.exact);
+    if (first.data.length >= first.count) return first.data;
+
+    final rowsById = {for (final row in first.data) row['id']: row};
+    var fetched = first.data.length;
+    while (fetched < first.count) {
+      final rows = await page(fetched);
+      if (rows.isEmpty) break;
+      for (final row in rows) {
+        rowsById.putIfAbsent(row['id'], () => row);
+      }
+      fetched += rows.length;
+    }
+    return rowsById.values.toList();
+  }
 
   /// Deletes the caller's row [id] from [table] and returns the id, or throws
   /// "Not found" when nothing was deleted.
@@ -271,12 +304,16 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
   Future<List<SavingContributionModel>> getContributions({
     required String savingId,
   }) => guardRemote(() async {
-    final rows = await supabaseClient
-        .from(_contributions)
-        .select()
-        .eq('saving_id', _requireId(savingId))
-        .eq('user_id', _uid)
-        .order('date', ascending: false);
+    final id = _requireId(savingId);
+    final uid = _uid;
+    final rows = await _selectAll(
+      () => supabaseClient
+          .from(_contributions)
+          .select()
+          .eq('saving_id', id)
+          .eq('user_id', uid),
+      orderBy: 'date',
+    );
     return rows
         .map(
           (row) => SavingContributionModel.fromSupabase(contributionData: row),

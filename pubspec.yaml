@@ -48,6 +48,8 @@ dependencies:
   fl_chart: ^1.2.0
   package_info_plus: ^10.2.2
   image_picker: ^1.2.4
+  cupertino_ui: ^1.1.8
+  material_ui: ^1.14.0
 
 dev_dependencies:
   bloc_test: ^10.0.0

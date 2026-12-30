@@ -5,7 +5,7 @@ goals. Built with Flutter (Cupertino UI, BLoC) on a Supabase backend.
 
 ## Requirements
 
-- Flutter 3.x (Dart `^3.7.2`)
+- Flutter 3.47 or newer (needed by `cupertino_ui` / `material_ui`)
 - Supabase CLI and Docker, for the local backend
 - Xcode (iOS) and/or the Android SDK
 
@@ -56,6 +56,6 @@ VS Code launch configurations for both are in `.vscode/launch.json`.
 ```bash
 flutter analyze
 flutter test                     # unit and widget tests; skips the integration suite
-flutter test -t integration --run-skipped --dart-define-from-file=env/local.ios.json
+flutter test -t integration --run-skipped -j 1 --dart-define-from-file=env/local.ios.json
                                  # live smoke tests against the local stack
 ```

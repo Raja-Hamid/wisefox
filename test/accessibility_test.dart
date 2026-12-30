@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
+import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/core/common/widgets/toast.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
@@ -283,6 +284,27 @@ void main() {
             'Savings',
           },
         );
+        semantics.dispose();
+      }, variant: screenSizes);
+    }
+
+    for (final tab in AppTab.values) {
+      testWidgets('the ${tab.name} tab with a failed first load meets the '
+          'accessibility guidelines', (tester) async {
+        whenListen(
+          dashboard,
+          const Stream<DashboardState>.empty(),
+          initialState: const DashboardState(
+            status: DashboardStatus.failure,
+            loadError: "Can't reach the server",
+          ),
+        );
+        final semantics = tester.ensureSemantics();
+        final controller = CupertinoTabController(initialIndex: tab.index);
+        addTearDown(controller.dispose);
+        await pump(tester, BottomNavBar(controller: controller));
+        expect(find.byType(ErrorRetry), findsOneWidget);
+        await expectGuidelines(tester, contrast: false);
         semantics.dispose();
       }, variant: screenSizes);
     }

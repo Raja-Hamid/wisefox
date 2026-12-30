@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
 /// A lightweight, non-modal message shown near the bottom of the screen.

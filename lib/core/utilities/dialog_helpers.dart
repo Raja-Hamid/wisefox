@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:wisefox/core/common/widgets/toast.dart';
 
 /// One choice in [DialogHelpers.showActionSheet]: its label, whether it is
