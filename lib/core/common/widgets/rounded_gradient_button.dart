@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
@@ -13,7 +13,7 @@ class RoundedGradientButton extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(25.r),
-        gradient: LinearGradient(colors: AppColors.roundedButtonGradient),
+        gradient: const LinearGradient(colors: AppColors.roundedButtonGradient),
       ),
       padding: EdgeInsets.symmetric(vertical: 5.h),
       child: CupertinoButton(

@@ -1,126 +1,153 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/card_title.dart';
+import 'package:wisefox/core/utilities/formatters.dart';
+import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
+import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
 
+/// A grid card on the Transactions tab for one [spending]: category icon and
+/// name, the formatted (negative) amount, the date and the description.
+/// Fills the space it is given.
 class SpendingsCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final String icon;
-  final String amount;
-  final String time;
-  final double height;
-  final double width;
+  final SpendingEntity spending;
+  final String currency;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
   const SpendingsCard({
     super.key,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.amount,
-    required this.time,
-    required this.height,
-    required this.width,
+    required this.spending,
+    this.currency = 'PKR',
+    this.onTap,
+    this.onLongPress,
   });
+
+  static const Color _purple = AppColors.purple;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: height,
-      width: width,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(25.r),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            offset: const Offset(0, 7),
-            blurRadius: 10.r,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(25.r),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 30.0, sigmaY: 30.0),
-          child: Container(
-            padding: EdgeInsets.all(20.r),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xffB87CD2), Color(0xffFFFBFC)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                stops: [0, 0.7],
+    final title = spending.category.label;
+    final amount = formatMoney(-spending.amount, currency: currency);
+    final date = shortDate(spending.date);
+    final description = spending.description?.trim() ?? '';
+    return Semantics(
+      button: true,
+      label: [
+        title,
+        amount,
+        date,
+        if (description.isNotEmpty) description,
+      ].join(', '),
+      // The child's semantics are excluded, so the gestures are declared
+      // here (long-press offers Edit and Delete).
+      onTap: onTap,
+      onLongPress: onLongPress,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(25.r),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.15),
+                offset: const Offset(0, 7),
+                blurRadius: 10.r,
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.start,
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(25.r),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 30.0, sigmaY: 30.0),
+              child: Container(
+                padding: EdgeInsets.all(18.r),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [_purple, AppColors.lightGreyish],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    stops: [0, 0.7],
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      height: 30.h,
-                      width: 30.w,
-                      padding: EdgeInsets.all(5.r),
-                      decoration: BoxDecoration(
-                        color: Color(0xffB87CD2).withValues(alpha: 0.13),
-                        border: Border.all(
-                          color: Color(0xffB87CD2).withValues(alpha: 0.20),
+                    Row(
+                      children: [
+                        Container(
+                          height: 30.r,
+                          width: 30.r,
+                          padding: EdgeInsets.all(5.r),
+                          decoration: BoxDecoration(
+                            color: _purple.withValues(alpha: 0.13),
+                            border: Border.all(
+                              color: _purple.withValues(alpha: 0.20),
+                            ),
+                            shape: BoxShape.circle,
+                          ),
+                          child: spending.category.categoryIcon.build(
+                            size: 18.r,
+                            color: _purple,
+                          ),
                         ),
-                        shape: BoxShape.circle,
-                      ),
-                      child: SvgPicture.asset(
-                        icon,
-                        colorFilter: ColorFilter.mode(
-                          Color(0xffB87CD2),
-                          BlendMode.srcIn,
+                        SizedBox(width: 10.w),
+                        Expanded(
+                          child: CardTitle(
+                            title,
+                            style: TextStyle(
+                              color: AppColors.black,
+                              fontSize: 16.sp,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                    SizedBox(width: 10.w),
-                    Expanded(
+                    const Spacer(),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
                       child: Text(
-                        title,
+                        amount,
+                        maxLines: 1,
                         style: TextStyle(
-                          color: AppColors.black,
-                          fontSize: 16.sp,
+                          color: AppColors.lightBlack,
+                          fontSize: 18.sp,
                           fontWeight: FontWeight.w700,
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    SizedBox(height: 8.h),
+                    Text(
+                      date,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.lightBlack,
+                        fontSize: 13.sp,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (description.isNotEmpty) ...[
+                      SizedBox(height: 4.h),
+                      Text(
+                        description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.darkGrey,
+                          fontSize: 12.sp,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-                Spacer(),
-                Text(
-                  'Rs. $amount',
-                  style: TextStyle(
-                    color: AppColors.lightBlack,
-                    fontSize: 18.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: 10.h),
-                Text(
-                  time,
-                  style: TextStyle(
-                    color: Color(0xff06070B),
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                SizedBox(height: 5.h),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    color: AppColors.darkGrey,
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w300,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

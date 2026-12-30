@@ -1,16 +1,17 @@
 import 'package:fpdart/fpdart.dart';
-import 'package:wisefox/core/errors/exceptions.dart';
+import 'package:wisefox/core/errors/failures.dart';
 import 'package:wisefox/core/usecases/use_case.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/domain/repositories/dashboard_repository.dart';
 
-class AddSavingUseCase implements UseCase<String, SavingEntity> {
+/// Returns the row as saved by the database.
+class AddSavingUseCase implements UseCase<SavingEntity, SavingEntity> {
   final DashboardRepository repository;
 
   AddSavingUseCase({required this.repository});
 
   @override
-  Future<Either<Failure, String>> call(SavingEntity params) {
+  Future<Either<Failure, SavingEntity>> call(SavingEntity params) {
     return repository.addSaving(entity: params);
   }
 }

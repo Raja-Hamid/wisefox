@@ -1,4 +1,5 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:wisefox/core/utilities/app_colors.dart';
 
 class BackgroundGradient extends StatelessWidget {
   final Widget? child;
@@ -13,7 +14,7 @@ class BackgroundGradient extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.bottomRight,
           end: Alignment.topLeft,
-          colors: [CupertinoColors.transparent, Color(0xFFB87CD2)],
+          colors: [CupertinoColors.transparent, AppColors.gradientPurple],
         ),
       ),
       child: Container(
@@ -23,7 +24,7 @@ class BackgroundGradient extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [CupertinoColors.transparent, Color(0xFF0666D5)],
+            colors: [CupertinoColors.transparent, AppColors.gradientBlue],
           ),
         ),
         child: Container(
@@ -33,7 +34,7 @@ class BackgroundGradient extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
-              colors: [CupertinoColors.transparent, Color(0xFF0C0835)],
+              colors: [CupertinoColors.transparent, AppColors.gradientNavy],
             ),
           ),
           child: child,

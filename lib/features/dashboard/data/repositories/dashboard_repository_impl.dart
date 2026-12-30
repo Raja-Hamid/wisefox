@@ -1,12 +1,14 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:wisefox/core/errors/exceptions.dart';
 import 'package:wisefox/core/errors/failures.dart';
+import 'package:wisefox/core/errors/guard.dart';
 import 'package:wisefox/features/dashboard/data/datasources/dashboard_remote_data_source.dart';
 import 'package:wisefox/features/dashboard/data/models/income_model.dart';
 import 'package:wisefox/features/dashboard/data/models/saving_model.dart';
 import 'package:wisefox/features/dashboard/data/models/spending_model.dart';
 import 'package:wisefox/features/dashboard/domain/entities/dashboard_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
+import 'package:wisefox/features/dashboard/domain/entities/saving_contribution_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
 import 'package:wisefox/features/dashboard/domain/repositories/dashboard_repository.dart';
@@ -16,169 +18,124 @@ class DashboardRepositoryImpl implements DashboardRepository {
 
   DashboardRepositoryImpl({required this.remoteDataSource});
 
-  @override
-  Future<Either<Failure, DashboardEntity>> getDashboardData() async {
+  /// Runs [body] and turns any error into a [Failure].
+  Future<Either<Failure, T>> _run<T>(Future<T> Function() body) async {
     try {
-      final data = await remoteDataSource.getDashboardData();
-      return Right(data);
+      return Right(await body());
     } on ServerException catch (e) {
       return Left(Failure(e.message));
+    } catch (e) {
+      return Left(Failure(friendlyErrorMessage(e)));
     }
   }
 
   @override
-  Future<Either<Failure, String>> addIncome({
+  Future<Either<Failure, DashboardEntity>> getDashboardData() =>
+      _run(() => remoteDataSource.getDashboardData());
+
+  // INCOMES
+
+  @override
+  Future<Either<Failure, List<IncomeEntity>>> getIncomes() =>
+      _run(() => remoteDataSource.getIncomes());
+
+  @override
+  Future<Either<Failure, IncomeEntity>> addIncome({
     required IncomeEntity entity,
-  }) async {
-    try {
-      await remoteDataSource.addIncome(
-        income: IncomeModel.fromEntity(entity: entity),
-      );
-      return Right('Income Added Successfully');
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
+  }) => _run(
+    () => remoteDataSource.addIncome(
+      income: IncomeModel.fromEntity(entity: entity),
+    ),
+  );
 
   @override
-  Future<Either<Failure, String>> addSaving({
-    required SavingEntity entity,
-  }) async {
-    try {
-      await remoteDataSource.addSaving(
-        saving: SavingModel.fromEntity(entity: entity),
-      );
-      return Right('Saving Added Successfully');
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
-
-  @override
-  Future<Either<Failure, String>> addSpending({
-    required SpendingEntity entity,
-  }) async {
-    try {
-      await remoteDataSource.addSpending(
-        spending: SpendingModel.fromEntity(entity: entity),
-      );
-      return Right('Spending Added Successfully');
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
-
-  @override
-  Future<Either<Failure, String>> deleteIncome({
+  Future<Either<Failure, IncomeEntity>> updateIncome({
     required IncomeEntity entity,
-  }) async {
-    try {
-      await remoteDataSource.deleteIncome(
-        income: IncomeModel.fromEntity(entity: entity),
-      );
-      return Right('Income Deleted Successfully');
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
+  }) => _run(
+    () => remoteDataSource.updateIncome(
+      income: IncomeModel.fromEntity(entity: entity),
+    ),
+  );
 
   @override
-  Future<Either<Failure, String>> deleteSaving({
-    required SavingEntity entity,
-  }) async {
-    try {
-      await remoteDataSource.deleteSaving(
-        saving: SavingModel.fromEntity(entity: entity),
-      );
-      return Right('Saving Deleted Successfully');
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
+  Future<Either<Failure, String>> deleteIncome({required String id}) =>
+      _run(() => remoteDataSource.deleteIncome(id: id));
+
+  // SPENDINGS
 
   @override
-  Future<Either<Failure, String>> deleteSpending({
+  Future<Either<Failure, List<SpendingEntity>>> getSpendings() =>
+      _run(() => remoteDataSource.getSpendings());
+
+  @override
+  Future<Either<Failure, SpendingEntity>> addSpending({
     required SpendingEntity entity,
-  }) async {
-    try {
-      await remoteDataSource.deleteSpending(
-        spending: SpendingModel.fromEntity(entity: entity),
-      );
-      return Right('Spending Deleted Successfully');
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
+  }) => _run(
+    () => remoteDataSource.addSpending(
+      spending: SpendingModel.fromEntity(entity: entity),
+    ),
+  );
 
   @override
-  Future<Either<Failure, List<IncomeEntity>>> getIncomes() async {
-    try {
-      final incomes = await remoteDataSource.getIncomes();
-      return Right(incomes);
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
-
-  @override
-  Future<Either<Failure, List<SavingEntity>>> getSavings() async {
-    try {
-      final savings = await remoteDataSource.getSavings();
-      return Right(savings);
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
-
-  @override
-  Future<Either<Failure, List<SpendingEntity>>> getSpendings() async {
-    try {
-      final spendings = await remoteDataSource.getSpendings();
-      return Right(spendings);
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
-
-  @override
-  Future<Either<Failure, String>> updateIncome({
-    required IncomeEntity entity,
-  }) async {
-    try {
-      await remoteDataSource.updateIncome(
-        income: IncomeModel.fromEntity(entity: entity),
-      );
-      return Right('Income Updated Successfully');
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
-
-  @override
-  Future<Either<Failure, String>> updateSaving({
-    required SavingEntity entity,
-  }) async {
-    try {
-      await remoteDataSource.updateSaving(
-        saving: SavingModel.fromEntity(entity: entity),
-      );
-      return Right('Saving Updated Successfully');
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
-
-  @override
-  Future<Either<Failure, String>> updateSpending({
+  Future<Either<Failure, SpendingEntity>> updateSpending({
     required SpendingEntity entity,
-  }) async {
-    try {
-      await remoteDataSource.updateSpending(
-        spending: SpendingModel.fromEntity(entity: entity),
-      );
-      return Right('Spending Updated Successfully');
-    } on ServerException catch (e) {
-      return Left(Failure(e.message));
-    }
-  }
+  }) => _run(
+    () => remoteDataSource.updateSpending(
+      spending: SpendingModel.fromEntity(entity: entity),
+    ),
+  );
+
+  @override
+  Future<Either<Failure, String>> deleteSpending({required String id}) =>
+      _run(() => remoteDataSource.deleteSpending(id: id));
+
+  // SAVINGS
+
+  @override
+  Future<Either<Failure, List<SavingEntity>>> getSavings() =>
+      _run(() => remoteDataSource.getSavings());
+
+  @override
+  Future<Either<Failure, SavingEntity>> addSaving({
+    required SavingEntity entity,
+  }) => _run(
+    () => remoteDataSource.addSaving(
+      saving: SavingModel.fromEntity(entity: entity),
+    ),
+  );
+
+  @override
+  Future<Either<Failure, SavingEntity>> updateSaving({
+    required SavingEntity entity,
+  }) => _run(
+    () => remoteDataSource.updateSaving(
+      saving: SavingModel.fromEntity(entity: entity),
+    ),
+  );
+
+  @override
+  Future<Either<Failure, String>> deleteSaving({required String id}) =>
+      _run(() => remoteDataSource.deleteSaving(id: id));
+
+  // SAVING CONTRIBUTIONS
+
+  @override
+  Future<Either<Failure, List<SavingContributionEntity>>> getContributions({
+    required String savingId,
+  }) => _run(() => remoteDataSource.getContributions(savingId: savingId));
+
+  @override
+  Future<Either<Failure, SavingEntity>> addContribution({
+    required String savingId,
+    required double amount,
+    required DateTime date,
+    String? note,
+  }) => _run(
+    () => remoteDataSource.addContribution(
+      savingId: savingId,
+      amount: amount,
+      date: date,
+      note: note,
+    ),
+  );
 }

@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
@@ -37,11 +37,11 @@ class ProfileTile extends StatelessWidget {
                       BoxShadow(
                         color: CupertinoColors.black.withValues(alpha: 0.05),
                         blurRadius: 5,
-                        offset: Offset(0, 2),
+                        offset: const Offset(0, 2),
                       ),
                     ],
                   ),
-                  child: Icon(leadingIcon),
+                  child: Icon(leadingIcon, color: AppColors.darkBlue),
                 ),
                 SizedBox(width: 15.w),
                 Text(
@@ -52,8 +52,8 @@ class ProfileTile extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Spacer(),
-                Icon(trailingIcon),
+                const Spacer(),
+                Icon(trailingIcon, color: AppColors.darkBlue),
               ],
             ),
             SizedBox(height: 5.h),
