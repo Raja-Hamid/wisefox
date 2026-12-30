@@ -23,9 +23,7 @@ import 'package:wisefox/main.dart' as app;
 import 'helpers.dart';
 
 Future<void> tapTab(WidgetTester tester, int index) async {
-  final bar = tester.getRect(find.byType(CupertinoTabBar));
-  final slot = bar.width / 4;
-  await tester.tapAt(Offset(bar.left + slot * (index + 0.5), bar.center.dy));
+  await tester.tap(find.byKey(ValueKey('tab-$index')));
   await tester.pump(const Duration(milliseconds: 500));
 }
 
@@ -112,9 +110,9 @@ void main() {
       await tester.tap(find.text('Spendings').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tapKey(tester, 'transactions-add');
-      await pumpUntil(tester, find.text('Add Spending'));
+      await pumpUntil(tester, find.text('Add spending'));
       await tapKey(tester, 'transaction-category-food');
-      await tester.enterText(field('transaction-amount'), '123.45');
+      await typeAmount(tester, '123.45');
       await tester.enterText(field('transaction-description'), '$tag coffee');
       await tapKey(tester, 'transaction-save');
       await confirmSuccess(tester);
@@ -148,8 +146,8 @@ void main() {
       await tapTab(tester, 1);
       await pumpUntil(tester, spendingCard);
       await tester.tap(spendingCard);
-      await pumpUntil(tester, find.text('Edit Spending'));
-      await tester.enterText(field('transaction-amount'), '200');
+      await pumpUntil(tester, find.text('Edit spending'));
+      await typeAmount(tester, '200');
       await tapKey(tester, 'transaction-save');
       await confirmSuccess(tester);
       final edited =
@@ -182,9 +180,9 @@ void main() {
       await tester.tap(find.text('Income').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tapKey(tester, 'transactions-add');
-      await pumpUntil(tester, find.text('Add Income'));
+      await pumpUntil(tester, find.text('Add income'));
       await tapKey(tester, 'transaction-category-pocketMoney');
-      await tester.enterText(field('transaction-amount'), '1000');
+      await typeAmount(tester, '1000');
       await tester.enterText(field('transaction-description'), '$tag gift');
       await tapKey(tester, 'transaction-save');
       await confirmSuccess(tester);
@@ -199,11 +197,6 @@ void main() {
       expect(
         homeBalance(),
         formatMoney(startBalance + 1000, currency: currency()),
-      );
-      // The newest income leads Home's carousel.
-      expect(
-        find.byKey(ValueKey('home-income-$incomeId'), skipOffstage: false),
-        findsOneWidget,
       );
 
       final incomeCard = find.byKey(ValueKey('transaction-income-$incomeId'));

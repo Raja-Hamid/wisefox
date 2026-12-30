@@ -5,13 +5,11 @@ import 'package:wisefox/features/dashboard/presentation/widgets/bottom_nav_bar.d
 enum TransactionKind { income, spending }
 
 extension TransactionKindLabel on TransactionKind {
-  /// The [GradientSegmentedControl] value for this kind.
-  String get segment => this == TransactionKind.income ? 'Income' : 'Spendings';
-
-  static TransactionKind fromSegment(String? segment) =>
-      segment == 'Spendings'
-          ? TransactionKind.spending
-          : TransactionKind.income;
+  /// The segment's visible label.
+  String get label => switch (this) {
+    TransactionKind.income => 'Income',
+    TransactionKind.spending => 'Spendings',
+  };
 }
 
 /// Holds the segment (Income / Spendings) the Transactions tab shows, so

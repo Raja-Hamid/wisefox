@@ -448,7 +448,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Uploading Photo'), findsNothing);
+      expect(find.text('Uploading photo'), findsNothing);
       expect(find.byType(CupertinoAlertDialog), findsNothing);
 
       controller.add(

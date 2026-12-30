@@ -13,7 +13,6 @@
 // If a step fails before the deletion, the account is deleted anyway through
 // a separate anon client.
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -43,9 +42,7 @@ import 'helpers.dart';
 const _password = 'password123';
 
 Future<void> tapTab(WidgetTester tester, int index) async {
-  final bar = tester.getRect(find.byType(CupertinoTabBar));
-  final slot = bar.width / 4;
-  await tester.tapAt(Offset(bar.left + slot * (index + 0.5), bar.center.dy));
+  await tester.tap(find.byKey(ValueKey('tab-$index')));
   await tester.pump(const Duration(milliseconds: 500));
 }
 
@@ -116,26 +113,6 @@ Future<void> waitForHome(WidgetTester tester) async {
   }
 }
 
-/// Fires the "Sign Up" link on Sign In (a [TextSpan] recognizer, which a tap
-/// on the whole RichText can miss).
-void tapSignUpLink(WidgetTester tester) {
-  for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
-    var tapped = false;
-    rich.text.visitChildren((span) {
-      if (span is TextSpan &&
-          span.text == 'Sign Up' &&
-          span.recognizer is TapGestureRecognizer) {
-        (span.recognizer! as TapGestureRecognizer).onTap!();
-        tapped = true;
-        return false;
-      }
-      return true;
-    });
-    if (tapped) return;
-  }
-  throw TestFailure('No "Sign Up" link on screen');
-}
-
 Finder onHome(String text) =>
     find.descendant(of: find.byType(HomeScreen), matching: find.text(text));
 
@@ -168,7 +145,7 @@ void main() {
     String? uid;
     try {
       // ---- Sign up --------------------------------------------------------
-      tapSignUpLink(tester);
+      await tapWhenSteady(tester, find.byKey(const ValueKey('sign-up-link')));
       await pumpUntil(tester, find.byType(SignUpScreen));
       await tester.pump(const Duration(milliseconds: 600));
       final signUpFields = find.descendant(
@@ -204,9 +181,9 @@ void main() {
       await tester.tap(find.text('Income').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tapKey(tester, 'transactions-add');
-      await pumpUntil(tester, find.text('Add Income'));
+      await pumpUntil(tester, find.text('Add income'));
       await tapKey(tester, 'transaction-category-salary');
-      await tester.enterText(field('transaction-amount'), '5000');
+      await typeAmount(tester, '5000');
       await tester.enterText(field('transaction-description'), 'e2e salary');
       await tapKey(tester, 'transaction-save');
       await confirmSuccess(tester);
@@ -225,9 +202,9 @@ void main() {
       await tester.tap(find.text('Spendings').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tapKey(tester, 'transactions-add');
-      await pumpUntil(tester, find.text('Add Spending'));
+      await pumpUntil(tester, find.text('Add spending'));
       await tapKey(tester, 'transaction-category-food');
-      await tester.enterText(field('transaction-amount'), '1250.50');
+      await typeAmount(tester, '1250.50');
       await tester.enterText(field('transaction-description'), 'e2e groceries');
       await tapKey(tester, 'transaction-save');
       await confirmSuccess(tester);
@@ -249,8 +226,8 @@ void main() {
       await pumpUntil(tester, find.byType(HomeScreen));
       expect(textOf(tester, 'home-total-balance'), money(balance));
       expect(
-        find.byKey(ValueKey('home-income-$incomeId'), skipOffstage: false),
-        findsOneWidget,
+        textOf(tester, 'home-month-income'),
+        plainAmount(5000, signed: true),
       );
       expect(
         find.byKey(ValueKey('home-spending-$spendingId'), skipOffstage: false),
@@ -260,7 +237,7 @@ void main() {
       // ---- A savings goal, then add money ---------------------------------
       await tapTab(tester, 3);
       await pumpUntil(tester, find.byKey(const ValueKey('savings-empty')));
-      await tapWhenSteady(tester, find.text('Add a goal'));
+      await tapWhenSteady(tester, find.text('New goal').last);
       await pumpUntil(tester, find.byType(SavingsBottomSheet));
       await tester.pump(const Duration(milliseconds: 600));
       await tapKey(tester, 'savings-category-education');
@@ -286,13 +263,13 @@ void main() {
       await pumpUntil(tester, find.byType(SavingDetailScreen));
       final saved = find.byKey(const ValueKey('saving-detail-saved'));
       await pumpUntil(tester, saved);
-      expect(tester.widget<Text>(saved).data, money(0));
+      expect(tester.widget<Text>(saved).data, plainAmount(0));
       await tapKey(tester, 'saving-add-money');
       await pumpUntil(tester, find.byType(ContributionSheet));
-      await tester.enterText(field('contribution-amount'), '3000');
+      await typeAmount(tester, '3000');
       await tapKey(tester, 'contribution-save');
       await confirmSuccess(tester);
-      expect(tester.widget<Text>(saved).data, money(3000));
+      expect(tester.widget<Text>(saved).data, plainAmount(3000));
       // Re-tapping the open tab pops it back to the list.
       await tapTab(tester, 3);
       await pumpUntil(tester, find.byKey(ValueKey('savings-goal-$goalId')));
@@ -302,7 +279,7 @@ void main() {
       await tapTab(tester, 0);
       await pumpUntil(tester, find.byType(HomeScreen));
       await openProfile(tester);
-      await tapWhenSteady(tester, find.text('Edit Profile'));
+      await tapWhenSteady(tester, find.text('Edit profile'));
       await pumpUntil(tester, find.byType(EditProfileScreen));
       await tester.pump(const Duration(milliseconds: 600));
       final nameFields = find.descendant(
@@ -335,7 +312,7 @@ void main() {
       );
       final confirmSignOut = find.widgetWithText(
         CupertinoDialogAction,
-        'Sign Out',
+        'Sign out',
       );
       await pumpUntil(tester, confirmSignOut);
       await tester.tap(confirmSignOut);
@@ -353,7 +330,6 @@ void main() {
       expect(client.auth.currentUser?.id, uid);
       await pumpUntil(tester, onHome('Renata Foxworth'));
       expect(textOf(tester, 'home-total-balance'), money(balance));
-      expect(textOf(tester, 'home-total-saved'), money(3000));
 
       await tapTab(tester, 1);
       await pumpUntil(tester, find.byType(MainTransactionsScreen));
@@ -371,10 +347,15 @@ void main() {
       );
 
       await tapTab(tester, 3);
+      await pumpUntil(
+        tester,
+        find.byKey(const ValueKey('savings-total-saved')),
+      );
+      expect(textOf(tester, 'savings-total-saved'), money(3000));
       await tapKey(tester, 'savings-goal-$goalId');
       await pumpUntil(tester, find.byType(SavingDetailScreen));
       await pumpUntil(tester, saved);
-      expect(tester.widget<Text>(saved).data, money(3000));
+      expect(tester.widget<Text>(saved).data, plainAmount(3000));
       final goalRow =
           await client
               .from('savings')

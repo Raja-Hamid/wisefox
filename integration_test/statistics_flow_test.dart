@@ -16,6 +16,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:wisefox/core/common/widgets/glass.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/authorization/presentation/screens/sign_in_screen.dart';
 import 'package:wisefox/features/dashboard/domain/services/finance_aggregator.dart';
@@ -29,9 +30,7 @@ import 'package:wisefox/main.dart' as app;
 import 'helpers.dart';
 
 Future<void> tapTab(WidgetTester tester, int index) async {
-  final bar = tester.getRect(find.byType(CupertinoTabBar));
-  final slot = bar.width / 4;
-  await tester.tapAt(Offset(bar.left + slot * (index + 0.5), bar.center.dy));
+  await tester.tap(find.byKey(ValueKey('tab-$index')));
   await tester.pump(const Duration(milliseconds: 500));
 }
 
@@ -105,14 +104,6 @@ void main() {
     }
 
     final client = Supabase.instance.client;
-    String currency() =>
-        tester
-            .element(find.byType(HomeScreen, skipOffstage: false))
-            .read<DashboardBloc>()
-            .state
-            .user
-            ?.currency ??
-        'PKR';
     String text(Finder f) => tester.widget<Text>(f).data!;
     final now = DateTime.now();
     final month = StatsPeriod.containing(StatsPeriodKind.month, now);
@@ -156,17 +147,9 @@ void main() {
         month,
         now: DateTime.now(),
       );
-      expect(
-        text(
-          find.descendant(
-            of: inStats('stats-spending-change'),
-            matching: find.byType(Text),
-          ),
-        ),
-        contains(summary.comparedLabel),
-      );
-      CupertinoButton next() =>
-          tester.widget<CupertinoButton>(inStats('stats-next'));
+      expect(text(inStats('stats-compared')), contains(summary.comparedLabel));
+      SkyIconButton next() =>
+          tester.widget<SkyIconButton>(inStats('stats-next'));
       expect(next().onPressed, isNull, reason: 'no stepping past today');
 
       await tester.tap(inStats('stats-prev'));
@@ -217,10 +200,7 @@ void main() {
         0,
         (t, r) => t + (r['amount'] as num).toDouble(),
       );
-      expect(
-        text(inStats('stats-spending')),
-        formatMoney(yearSpent, currency: currency()),
-      );
+      expect(text(inStats('stats-spending')), plainAmount(yearSpent));
 
       await tapTab(tester, 1);
       await pumpUntil(tester, find.byType(MainTransactionsScreen));
@@ -230,12 +210,12 @@ void main() {
         tester,
         find.byKey(const ValueKey('transactions-add')),
       );
-      await pumpUntil(tester, find.text('Add Spending'));
+      await pumpUntil(tester, find.text('Add spending'));
       await tapWhenSteady(
         tester,
         find.byKey(const ValueKey('transaction-category-food')),
       );
-      await tester.enterText(field('transaction-amount'), '321.50');
+      await typeAmount(tester, '321.50');
       await tester.enterText(field('transaction-description'), '$tag lunch');
       await tapWhenSteady(
         tester,
@@ -255,10 +235,7 @@ void main() {
       await tapTab(tester, 2);
       await pumpUntil(tester, inStats('stats-spending'));
       expect(text(label), '${now.year}');
-      expect(
-        text(inStats('stats-spending')),
-        formatMoney(yearSpent + 321.5, currency: currency()),
-      );
+      expect(text(inStats('stats-spending')), plainAmount(yearSpent + 321.5));
       // So does the month it was added in.
       await tapWhenSteady(tester, inStats('stats-period-month'));
       await tester.pumpAndSettle();
@@ -272,10 +249,7 @@ void main() {
         0,
         (t, r) => t + (r['amount'] as num).toDouble(),
       );
-      expect(
-        text(inStats('stats-spending')),
-        formatMoney(monthSpent, currency: currency()),
-      );
+      expect(text(inStats('stats-spending')), plainAmount(monthSpent));
 
       // Delete it on the Transactions tab; the total drops back.
       await tapTab(tester, 1);
@@ -288,10 +262,7 @@ void main() {
       await confirmSuccess(tester);
       await tapTab(tester, 2);
       await pumpUntil(tester, inStats('stats-spending'));
-      expect(
-        text(inStats('stats-spending')),
-        formatMoney(monthSpent - 321.5, currency: currency()),
-      );
+      expect(text(inStats('stats-spending')), plainAmount(monthSpent - 321.5));
     } finally {
       await client.from('spendings').delete().like('description', '$tag%');
       await client.auth.signOut();

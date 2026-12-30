@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wisefox/app.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
 import 'package:wisefox/core/config/licenses.dart';
 import 'package:wisefox/dependency_injection.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
@@ -16,12 +17,10 @@ void main() async {
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
   ]);
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-    ),
-  );
+  // Android 15 draws every app behind the system bars; this asks older
+  // versions (10 and up) to do the same.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(AuroraPage.overlayStyle);
   await ScreenUtil.ensureScreenSize();
   await init();
   runApp(const MyApp());

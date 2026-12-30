@@ -11,9 +11,9 @@ Future<void> confirmSignOut(BuildContext context) async {
   if (bloc.state.isBusy) return;
   final confirmed = await DialogHelpers.showConfirm(
     context,
-    title: 'Sign Out',
+    title: 'Sign out',
     message: 'Are you sure you want to sign out?',
-    confirmLabel: 'Sign Out',
+    confirmLabel: 'Sign out',
     destructive: true,
   );
   // The screen (and the shell's bloc) may be gone if the session ended

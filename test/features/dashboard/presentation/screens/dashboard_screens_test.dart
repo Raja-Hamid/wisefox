@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart' show LinearProgressIndicator;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
+import 'package:wisefox/core/common/widgets/aurora_content.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
@@ -77,7 +77,7 @@ void main() {
       await pump(tester, const HomeScreen());
       expect(find.text('?'), findsOneWidget);
       expect(find.text('Welcome'), findsOneWidget);
-      expect(find.text('Total Balance'), findsOneWidget);
+      expect(find.text('Total balance'), findsOneWidget);
     });
   });
 
@@ -105,12 +105,12 @@ void main() {
       expect(find.text('Car fund'), findsOneWidget);
       // Header total and the card's saved amount, both formatted.
       expect(find.text('Rs. 1,250'), findsNWidgets(2));
-      expect(find.text('Rs. 5,000'), findsOneWidget);
-      expect(find.textContaining('Due 1 Jun 2027'), findsOneWidget);
-      final bar = tester.widget<LinearProgressIndicator>(
+      expect(find.text('of 5,000'), findsOneWidget);
+      expect(find.textContaining('by 1 Jun 2027'), findsOneWidget);
+      final bar = tester.widget<AuroraProgressBar>(
         find.descendant(
           of: find.byType(SavingsCard),
-          matching: find.byType(LinearProgressIndicator),
+          matching: find.byType(AuroraProgressBar),
         ),
       );
       expect(bar.value, 0.25);
@@ -136,15 +136,15 @@ void main() {
           ),
         );
         await pump(tester, const SavingsScreen());
-        final bar = tester.widget<LinearProgressIndicator>(
+        final bar = tester.widget<AuroraProgressBar>(
           find.descendant(
             of: find.byType(SavingsCard),
-            matching: find.byType(LinearProgressIndicator),
+            matching: find.byType(AuroraProgressBar),
           ),
         );
         expect(bar.value, 0);
-        expect(find.text('\$0'), findsNWidgets(3));
-        expect(find.byIcon(CupertinoIcons.book), findsOneWidget);
+        expect(find.text('\$0'), findsNWidgets(2));
+        expect(find.text('of 0'), findsOneWidget);
       },
     );
 

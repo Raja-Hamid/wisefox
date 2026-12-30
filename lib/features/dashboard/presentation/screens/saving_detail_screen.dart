@@ -1,9 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart' show LinearProgressIndicator;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
+import 'package:wisefox/core/common/widgets/aurora_content.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
+import 'package:wisefox/core/common/widgets/aurora_sky.dart';
 import 'package:wisefox/core/common/widgets/empty_state.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
+import 'package:wisefox/core/common/widgets/glass.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
@@ -14,14 +20,15 @@ import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:wisefox/features/dashboard/presentation/cubit/contributions_cubit.dart';
+import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/contribution_sheet.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/gradient_card.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/savings_bottom_sheet.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/savings_card.dart';
 
-/// One savings goal: progress, what is left, a suggested monthly amount and
-/// the contribution history, with Add money, Withdraw, Edit and Delete.
+/// One savings goal: its progress as an arc of northern lights over the fox,
+/// what is left, a suggested monthly amount and the contribution history, with
+/// Add money, Withdraw, Edit and Delete.
 ///
 /// The goal is read from [DashboardState] by [savingId], so it follows
 /// contributions and edits; when it disappears (deleted) the screen pops.
@@ -128,67 +135,31 @@ class SavingDetailScreen extends StatelessWidget {
       builder: (context, state) {
         final goal = _find(state);
         final currency = state.user?.currency ?? 'PKR';
-        return CupertinoPageScaffold(
-          backgroundColor: AppColors.eggWhite,
-          navigationBar: CupertinoNavigationBar(
-            backgroundColor: AppColors.eggWhite,
-            border: null,
-            middle: Text(
-              goal?.description ?? 'Saving goal',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing:
-                goal == null
-                    ? null
-                    : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CupertinoButton(
-                          key: const ValueKey('saving-edit'),
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size.square(
-                            kMinInteractiveDimensionCupertino,
-                          ),
-                          onPressed: () => _edit(context, goal, currency),
-                          child: const Icon(
-                            CupertinoIcons.pencil,
-                            color: AppColors.darkBlue,
-                            semanticLabel: 'Edit goal',
-                          ),
-                        ),
-                        CupertinoButton(
-                          key: const ValueKey('saving-delete'),
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size.square(
-                            kMinInteractiveDimensionCupertino,
-                          ),
-                          onPressed: () => _delete(context, goal),
-                          child: const Icon(
-                            CupertinoIcons.trash,
-                            color: CupertinoColors.systemRed,
-                            semanticLabel: 'Delete goal',
-                          ),
-                        ),
-                      ],
-                    ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child:
-                goal == null
-                    ? Center(
-                      child:
-                          state.hasData
-                              ? const EmptyState(
-                                icon: CupertinoIcons.search,
-                                title: 'Goal not found',
-                                message: 'It may have been deleted.',
-                              )
-                              : const CupertinoActivityIndicator(),
-                    )
-                    : _Body(goal: goal, currency: currency, clock: clock),
-          ),
+        if (goal == null) {
+          return AuroraPage(
+            titleBar: const AuroraTitleBar(title: 'Savings goal'),
+            slivers: [
+              AuroraFill(
+                child: Center(
+                  child:
+                      state.hasData
+                          ? const EmptyState(
+                            icon: CupertinoIcons.search,
+                            title: 'Goal not found',
+                            message: 'It may have been deleted.',
+                          )
+                          : const CupertinoActivityIndicator(),
+                ),
+              ),
+            ],
+          );
+        }
+        return _GoalPage(
+          goal: goal,
+          currency: currency,
+          clock: clock,
+          onEdit: () => _edit(context, goal, currency),
+          onDelete: () => _delete(context, goal),
         );
       },
     );
@@ -230,202 +201,138 @@ class SavingDetailScreen extends StatelessWidget {
   }
 }
 
-class _Body extends StatelessWidget {
+class _GoalPage extends StatelessWidget {
   final SavingEntity goal;
   final String currency;
   final DateTime Function()? clock;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
-  const _Body({required this.goal, required this.currency, this.clock});
+  const _GoalPage({
+    required this.goal,
+    required this.currency,
+    required this.onEdit,
+    required this.onDelete,
+    this.clock,
+  });
+
+  DateTime _now() => (clock ?? DateTime.now)();
 
   @override
   Widget build(BuildContext context) {
-    final now = (clock ?? DateTime.now)();
     // Rounded to cents: a raw double difference (150.7 - 100.5 =
     // 50.19999999999999) would cap Add money just below the real remainder.
     final remaining = SavingDetailScreen.remainingOf(goal);
-    final progress = SavingsCard.progressOf(goal.savedAmount, goal.totalAmount);
     final completed = SavingsCard.isCompletedOf(
       goal.savedAmount,
       goal.totalAmount,
     );
-    final overdue = !completed && SavingsCard.daysLeft(goal.deadline, now) < 0;
-    final perMonth = SavingDetailScreen.suggestedPerMonth(
-      remaining,
-      goal.deadline,
-      now,
-    );
+    final buttons = [
+      // A finished goal has nothing left to add.
+      if (!completed || remaining > 0)
+        AuroraButton(
+          key: const ValueKey('saving-add-money'),
+          label: 'Add money',
+          onPressed:
+              remaining > 0
+                  ? () => _contribute(context, false, remaining)
+                  : null,
+        ),
+      AuroraButton(
+        key: const ValueKey('saving-withdraw'),
+        label: 'Withdraw',
+        style: AuroraButtonStyle.secondary,
+        onPressed:
+            goal.savedAmount > 0
+                ? () => _contribute(context, true, goal.savedAmount)
+                : null,
+      ),
+    ];
+    // Side by side, "Withdraw" would break mid-word at the largest text sizes.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.4;
 
-    return CustomScrollView(
-      physics: const AlwaysScrollableScrollPhysics(
-        parent: BouncingScrollPhysics(),
+    return AuroraPage(
+      fox: true,
+      foxX: .5,
+      foxWidth: GoalArc.foxWidth,
+      onRefresh: () => context.read<ContributionsCubit>().refresh(),
+      headerPadding: EdgeInsets.fromLTRB(
+        24.w,
+        MediaQuery.paddingOf(context).top + 10.h,
+        24.w,
+        0,
+      ),
+      titleBar: AuroraTitleBar(
+        title: goal.description,
+        actions: [
+          SkyIconButton(
+            key: const ValueKey('saving-edit'),
+            icon: CupertinoIcons.pencil,
+            semanticLabel: 'Edit goal',
+            onPressed: onEdit,
+          ),
+          SkyIconButton(
+            key: const ValueKey('saving-delete'),
+            icon: CupertinoIcons.trash,
+            color: AppColors.dangerOnSky,
+            semanticLabel: 'Delete goal',
+            onPressed: onDelete,
+          ),
+        ],
+      ),
+      header: Column(
+        children: [
+          MinuteTicker(
+            builder:
+                (_) => _Deadline(goal: goal, completed: completed, now: _now()),
+          ),
+          SizedBox(height: 30.h),
+          GoalArc(
+            key: const ValueKey('saving-detail-progress'),
+            value: SavingsCard.progressOf(goal.savedAmount, goal.totalAmount),
+            saved: plainAmount(goal.savedAmount),
+            savedKey: const ValueKey('saving-detail-saved'),
+            target: formatMoney(goal.totalAmount, currency: currency),
+          ),
+        ],
       ),
       slivers: [
-        CupertinoSliverRefreshControl(
-          onRefresh: () => context.read<ContributionsCubit>().refresh(),
-        ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 0),
+          padding: EdgeInsets.fromLTRB(24.w, 16.h, 24.w, 0),
           sliver: SliverList.list(
             children: [
-              GradientCard(
-                // A minimum, so the card grows on short screens and at large
-                // font sizes instead of overflowing.
-                minHeight: 230.h,
-                padding: EdgeInsets.all(20.r),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+              if (completed)
+                const _GoalReached()
+              else
+                MinuteTicker(
+                  builder:
+                      (_) =>
+                          _Facts(goal: goal, remaining: remaining, now: _now()),
+                ),
+              SizedBox(height: 22.h),
+              if (buttons.length == 1)
+                buttons.single
+              else if (stacked)
+                Column(
+                  children: [buttons[0], SizedBox(height: 10.h), buttons[1]],
+                )
+              else
+                Row(
                   children: [
-                    Container(
-                      height: 48.r,
-                      width: 48.r,
-                      decoration: BoxDecoration(
-                        color: AppColors.lightGreen.withValues(alpha: 0.19),
-                        border: Border.all(
-                          color: AppColors.lightGreen.withValues(alpha: 0.25),
-                        ),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.all(10.r),
-                        child: goal.category.categoryIcon.build(
-                          size: 24.r,
-                          color: AppColors.lightGreen,
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 14.h),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        formatMoney(goal.savedAmount, currency: currency),
-                        key: const ValueKey('saving-detail-saved'),
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: AppColors.lightGreyish,
-                          fontSize: 32.sp,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 4.h),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'of ${formatMoney(goal.totalAmount, currency: currency)}'
-                        ' · ${(progress * 100).floor()}%',
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: AppColors.offWhite,
-                          fontSize: 14.sp,
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 14.h),
-                    LinearProgressIndicator(
-                      key: const ValueKey('saving-detail-progress'),
-                      minHeight: 10.h,
-                      borderRadius: BorderRadius.circular(20.r),
-                      value: progress,
-                      backgroundColor: AppColors.white.withValues(alpha: 0.3),
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        AppColors.lightGreen,
-                      ),
-                    ),
-                    SizedBox(height: 10.h),
-                    Text(
-                      completed
-                          ? 'Completed · Due ${shortDate(goal.deadline)}'
-                          : 'Due ${shortDate(goal.deadline)} · '
-                              '${SavingsCard.remainingLabel(goal.deadline, now)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color:
-                            overdue
-                                ? SavingsCard.overdueColor
-                                : AppColors.offWhite,
-                        fontSize: 13.sp,
-                        fontWeight: overdue ? FontWeight.w700 : null,
-                      ),
-                    ),
+                    Expanded(child: buttons[0]),
+                    SizedBox(width: 12.w),
+                    Expanded(child: buttons[1]),
                   ],
                 ),
-              ),
-              SizedBox(height: 16.h),
-              Row(
-                children: [
-                  Expanded(
-                    child: _StatTile(
-                      key: const ValueKey('saving-detail-remaining'),
-                      label: 'Remaining',
-                      value: formatMoney(remaining, currency: currency),
-                    ),
-                  ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    child: _StatTile(
-                      key: const ValueKey('saving-detail-per-month'),
-                      label: 'Suggested per month',
-                      value:
-                          completed
-                              ? 'Goal reached'
-                              : perMonth == null
-                              ? (overdue ? 'Overdue' : '-')
-                              : formatMoney(perMonth, currency: currency),
-                      valueColor:
-                          overdue && !completed
-                              ? CupertinoColors.systemRed
-                              : null,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 16.h),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ActionButton(
-                      key: const ValueKey('saving-add-money'),
-                      label: 'Add money',
-                      icon: CupertinoIcons.plus_circle,
-                      filled: true,
-                      onPressed:
-                          remaining > 0
-                              ? () => _contribute(context, false, remaining)
-                              : null,
-                    ),
-                  ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    child: _ActionButton(
-                      key: const ValueKey('saving-withdraw'),
-                      label: 'Withdraw',
-                      icon: CupertinoIcons.minus_circle,
-                      filled: false,
-                      onPressed:
-                          goal.savedAmount > 0
-                              ? () =>
-                                  _contribute(context, true, goal.savedAmount)
-                              : null,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 24.h),
-              Text(
-                'History',
-                style: TextStyle(
-                  color: AppColors.black,
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              SizedBox(height: 10.h),
+              SizedBox(height: 18.h),
+              const SectionHeader('History'),
             ],
           ),
         ),
-        _History(currency: currency, now: now),
-        SliverToBoxAdapter(child: SizedBox(height: 40.h)),
+        MinuteTicker(builder: (_) => _History(now: _now())),
+        SliverToBoxAdapter(
+          child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 24.h),
+        ),
       ],
     );
   }
@@ -455,17 +362,16 @@ class _Body extends StatelessWidget {
 }
 
 class _History extends StatelessWidget {
-  final String currency;
   final DateTime now;
 
-  const _History({required this.currency, required this.now});
+  const _History({required this.now});
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<ContributionsCubit, ContributionsState>(
       builder: (context, state) {
         Widget single(Widget child) => SliverPadding(
-          padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
+          padding: EdgeInsets.symmetric(horizontal: 24.w),
           sliver: SliverToBoxAdapter(child: child),
         );
 
@@ -498,16 +404,12 @@ class _History extends StatelessWidget {
         }
         final items = state.contributions;
         return SliverPadding(
-          padding: EdgeInsets.symmetric(horizontal: 20.w),
-          sliver: SliverList.separated(
+          padding: EdgeInsets.symmetric(horizontal: 24.w),
+          sliver: SliverList.builder(
             itemCount: items.length,
-            separatorBuilder: (_, _) => SizedBox(height: 10.h),
             itemBuilder:
-                (context, index) => _ContributionRow(
-                  contribution: items[index],
-                  currency: currency,
-                  now: now,
-                ),
+                (_, index) =>
+                    _ContributionRow(contribution: items[index], now: now),
           ),
         );
       },
@@ -515,134 +417,176 @@ class _History extends StatelessWidget {
   }
 }
 
+/// Money in is green, money taken out is ink.
 class _ContributionRow extends StatelessWidget {
   final SavingContributionEntity contribution;
-  final String currency;
   final DateTime now;
 
-  const _ContributionRow({
-    required this.contribution,
-    required this.currency,
+  const _ContributionRow({required this.contribution, required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    final withdrawal = contribution.isWithdrawal;
+    final note = contribution.note?.trim() ?? '';
+    return MoneyRow(
+      key: ValueKey('contribution-${contribution.id}'),
+      leading: IconCircle(
+        background: withdrawal ? AppColors.tintGrey : AppColors.tintGreen,
+        child: Icon(
+          withdrawal ? CupertinoIcons.arrow_up : CupertinoIcons.arrow_down,
+          color: withdrawal ? AppColors.onTintGrey : AppColors.incomeText,
+          size: 20.r,
+        ),
+      ),
+      title: note.isNotEmpty ? note : (withdrawal ? 'Withdrawal' : 'Deposit'),
+      subtitle: relativeTime(contribution.date, now: now),
+      amount: plainAmount(contribution.amount, signed: true),
+      amountColor: withdrawal ? AppColors.ink : AppColors.incomeText,
+    );
+  }
+}
+
+/// The goal's category icon and deadline, under the title.
+class _Deadline extends StatelessWidget {
+  final SavingEntity goal;
+  final bool completed;
+  final DateTime now;
+
+  const _Deadline({
+    required this.goal,
+    required this.completed,
     required this.now,
   });
 
   @override
   Widget build(BuildContext context) {
-    final withdrawal = contribution.isWithdrawal;
-    final color = withdrawal ? CupertinoColors.systemRed : AppColors.green;
-    final note = contribution.note?.trim();
-    return Container(
-      key: ValueKey('contribution-${contribution.id}'),
-      padding: EdgeInsets.all(14.r),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(15.r),
-        border: Border.all(color: AppColors.darkGrey.withValues(alpha: 0.15)),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            withdrawal
-                ? CupertinoIcons.arrow_up_circle
-                : CupertinoIcons.arrow_down_circle,
-            color: color,
-            size: 26.r,
-          ),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  note != null && note.isNotEmpty
-                      ? note
-                      : (withdrawal ? 'Withdrawal' : 'Deposit'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.black,
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SizedBox(height: 2.h),
-                Text(
-                  relativeTime(contribution.date, now: now),
-                  style: TextStyle(color: AppColors.darkGrey, fontSize: 12.sp),
-                ),
-              ],
+    final overdue = !completed && SavingsCard.daysLeft(goal.deadline, now) < 0;
+    final color = overdue ? AppColors.dangerOnSky : AppColors.haze;
+    final date = shortDate(goal.deadline);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        goal.category.categoryIcon.build(
+          size: MediaQuery.textScalerOf(context).scale(16.sp),
+          color: color,
+        ),
+        SizedBox(width: 6.w),
+        Flexible(
+          child: Text(
+            overdue ? 'Overdue since $date' : 'by $date',
+            key: const ValueKey('saving-detail-deadline'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 14.sp,
+              fontWeight: overdue ? FontWeight.w700 : null,
             ),
           ),
-          SizedBox(width: 10.w),
-          Flexible(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  formatMoney(
-                    contribution.amount,
-                    currency: currency,
-                    signed: true,
-                  ),
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _StatTile extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color? valueColor;
+/// What is left to save, the time left, and the amount a month that gets
+/// there. An overdue goal has no monthly amount.
+class _Facts extends StatelessWidget {
+  final SavingEntity goal;
+  final double remaining;
+  final DateTime now;
 
-  const _StatTile({
-    super.key,
-    required this.label,
-    required this.value,
-    this.valueColor,
+  const _Facts({
+    required this.goal,
+    required this.remaining,
+    required this.now,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(14.r),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(15.r),
-        border: Border.all(color: AppColors.darkGrey.withValues(alpha: 0.15)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: AppColors.darkGrey, fontSize: 12.sp),
+    final days = SavingsCard.daysLeft(goal.deadline, now);
+    final perMonth = SavingDetailScreen.suggestedPerMonth(
+      remaining,
+      goal.deadline,
+      now,
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _Fact(
+            key: const ValueKey('saving-detail-remaining'),
+            value: plainAmount(remaining),
+            label: 'to go',
           ),
-          SizedBox(height: 6.h),
+        ),
+        SizedBox(width: 14.w),
+        Expanded(
+          child: _Fact(
+            key: const ValueKey('saving-detail-days'),
+            value: switch (days.abs()) {
+              0 => 'Today',
+              1 => '1 day',
+              final n => '$n days',
+            },
+            label:
+                days < 0
+                    ? 'overdue'
+                    : days == 0
+                    ? 'deadline'
+                    : 'left',
+            color: days < 0 ? AppColors.danger : AppColors.ink,
+          ),
+        ),
+        if (perMonth != null) ...[
+          SizedBox(width: 14.w),
+          Expanded(
+            child: _Fact(
+              key: const ValueKey('saving-detail-per-month'),
+              value: plainAmount(perMonth),
+              label: 'a month',
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  final String value;
+  final String label;
+  final Color color;
+
+  const _Fact({
+    super.key,
+    required this.value,
+    required this.label,
+    this.color = AppColors.ink,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Column(
+        children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
             child: Text(
               value,
               maxLines: 1,
               style: TextStyle(
-                color: valueColor ?? AppColors.darkBlue,
-                fontSize: 16.sp,
+                color: color,
+                fontSize: 17.sp,
                 fontWeight: FontWeight.w700,
               ),
             ),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: AppColors.muted, fontSize: 13.sp),
           ),
         ],
       ),
@@ -650,60 +594,260 @@ class _StatTile extends StatelessWidget {
   }
 }
 
-class _ActionButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool filled;
-  final VoidCallback? onPressed;
-
-  const _ActionButton({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.filled,
-    required this.onPressed,
-  });
+/// Replaces the facts once the target is reached.
+class _GoalReached extends StatelessWidget {
+  const _GoalReached();
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    final fg =
-        filled
-            ? AppColors.white
-            : (enabled ? AppColors.linkPurple : AppColors.darkGrey);
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: Container(
-        decoration: BoxDecoration(
-          color: filled ? AppColors.purple : null,
-          border: filled ? null : Border.all(color: fg),
-          borderRadius: BorderRadius.circular(25.r),
+    return Column(
+      key: const ValueKey('saving-detail-reached'),
+      children: [
+        Text(
+          'Goal reached',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.incomeText,
+            fontSize: 20.sp,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+          ),
         ),
-        child: CupertinoButton(
-          padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 8.w),
-          onPressed: onPressed,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
+        SizedBox(height: 2.h),
+        Text(
+          'You saved the full amount.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.muted, fontSize: 14.sp),
+        ),
+      ],
+    );
+  }
+}
+
+/// A semicircle of northern lights, filled to [value] (0-1), with the [saved]
+/// amount and its share of [target] inside. It ends where the fox of an
+/// [AuroraSky] sits: use it as the end of the sky's child, with the fox in
+/// the middle and [foxWidth] wide.
+///
+/// The arc grows on first show and whenever [value] changes, unless the
+/// system asks for no animations.
+class GoalArc extends StatelessWidget {
+  final double value;
+  final String saved;
+  final Key? savedKey;
+  final String target;
+
+  const GoalArc({
+    super.key,
+    required this.value,
+    required this.saved,
+    required this.target,
+    this.savedKey,
+  });
+
+  static double get foxWidth => 74.r;
+
+  /// Larger text gets a larger arc, up to the full width, since the text has
+  /// to fit inside it.
+  static const double _maxGrowth = 1.6;
+
+  @override
+  Widget build(BuildContext context) {
+    final growth = MediaQuery.textScalerOf(
+      context,
+    ).scale(1).clamp(1, _maxGrowth);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stroke = 16.r;
+        final radius = math.min(
+          138.r * growth,
+          (constraints.maxWidth - stroke) / 2,
+        );
+        // The arc's ends stop just above the snow, and the fox (which sits in
+        // the snow's dip) reaches foxTop above the line between them.
+        final below = 26.r;
+        final foxTop =
+            foxWidth * 101 / 88 -
+            AuroraPainter.snowOffset(.5, 40.h) -
+            4.h -
+            below;
+        // The text block, between the fox and the arc. A line [y] above the
+        // centre can be as wide as the chord there.
+        final inner = radius - stroke / 2 - 6.r;
+        double chord(double y) => 2 * math.sqrt(inner * inner - y * y);
+        final textBottom = foxTop + 6.r;
+        final textTop = inner * .84;
+        final labelHeight = (textTop - textBottom) * .32;
+        final amountHeight = (textTop - textBottom) - labelHeight;
+
+        return SizedBox(
+          width: radius * 2 + stroke,
+          height: radius + stroke / 2 + below,
+          child: Stack(
             children: [
-              Icon(icon, color: fg, size: 18.r),
-              SizedBox(width: 6.w),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w600,
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: _AnimatedArc(
+                    value: value,
+                    radius: radius,
+                    stroke: stroke,
                   ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: below + textBottom,
+                child: Column(
+                  children: [
+                    SizedBox(
+                      width: chord(textTop),
+                      height: amountHeight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.bottomCenter,
+                        child: Text(
+                          saved,
+                          key: savedKey,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: CupertinoColors.white,
+                            fontSize: 36.sp,
+                            height: 1.15,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: chord(textTop - amountHeight),
+                      height: labelHeight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.topCenter,
+                        child: Text(
+                          '${(value * 100).floor()}% of $target',
+                          maxLines: 1,
+                          style: TextStyle(
+                            // Not haze: the ribbon of light passes behind this.
+                            color: CupertinoColors.white,
+                            fontSize: 14.sp,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
+}
+
+class _AnimatedArc extends StatelessWidget {
+  final double value;
+  final double radius;
+  final double stroke;
+
+  const _AnimatedArc({
+    required this.value,
+    required this.radius,
+    required this.stroke,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // Always the same widget, so turning animations off and on again doesn't
+    // replay the first one.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value),
+      duration:
+          MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 1100),
+      curve: Curves.easeOutCubic,
+      builder:
+          (context, value, _) => CustomPaint(
+            painter: GoalArcPainter(
+              value: value,
+              radius: radius,
+              stroke: stroke,
+            ),
+          ),
+    );
+  }
+}
+
+/// Paints the faint track, the filled part in aurora colours and its glow.
+/// The arc hangs from the top of the canvas.
+class GoalArcPainter extends CustomPainter {
+  final double value;
+  final double radius;
+  final double stroke;
+
+  const GoalArcPainter({
+    required this.value,
+    required this.radius,
+    required this.stroke,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromCircle(
+      center: Offset(size.width / 2, radius + stroke / 2),
+      radius: radius,
+    );
+    Paint line() =>
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = stroke;
+    canvas.drawArc(
+      rect,
+      math.pi,
+      math.pi,
+      false,
+      line()..color = CupertinoColors.white.withValues(alpha: .17),
+    );
+    final sweep = math.pi * value.clamp(0, 1);
+    if (sweep <= 0) return;
+
+    // The colours run along the filled part. The gradient starts a cap's
+    // width before it, which keeps its seam outside the rounded ends.
+    final cap = stroke / radius;
+    // Opacity goes in the colours, not a ColorFilter (see AuroraPainter).
+    Shader lights(double opacity) => SweepGradient(
+      endAngle: sweep + 2 * cap,
+      colors: [
+        for (final color in const [
+          AppColors.lilac,
+          AppColors.glowTeal,
+          AppColors.glowTeal,
+          AppColors.auroraGreen,
+        ])
+          color.withValues(alpha: opacity),
+      ],
+      stops: const [0, .5, .72, 1],
+      transform: GradientRotation(math.pi - cap),
+    ).createShader(rect);
+    canvas.drawArc(
+      rect,
+      math.pi,
+      sweep,
+      false,
+      line()
+        ..shader = lights(.55)
+        ..strokeWidth = stroke * 1.5
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, stroke * .8),
+    );
+    canvas.drawArc(rect, math.pi, sweep, false, line()..shader = lights(1));
+  }
+
+  @override
+  bool shouldRepaint(GoalArcPainter old) =>
+      old.value != value || old.radius != radius || old.stroke != stroke;
 }

@@ -4,9 +4,11 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
+import 'package:wisefox/core/common/widgets/aurora_sky.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
@@ -20,9 +22,8 @@ import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dar
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/bottom_nav_bar.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/gradient_card.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/income_card_preview.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/statistics_period_scope.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/transactions_segment.dart';
 import 'package:wisefox/features/profile/domain/repositories/profile_repository.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
@@ -58,8 +59,12 @@ void main() {
     when(() => profileBloc.state).thenReturn(const ProfileState());
   });
 
-  Future<void> pump(WidgetTester tester, {DateTime? now}) {
-    tester.view.physicalSize = const Size(393 * 3, 873 * 3);
+  Future<void> pump(
+    WidgetTester tester, {
+    DateTime? now,
+    Size size = const Size(393, 873),
+  }) {
+    tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final at = now ?? morning;
@@ -98,7 +103,7 @@ void main() {
     expect(find.byType(UserAvatar), findsOneWidget);
     expect(find.text('?'), findsOneWidget);
     expect(find.text('Welcome'), findsOneWidget);
-    expect(find.text('Total Balance'), findsOneWidget);
+    expect(find.text('Total balance'), findsOneWidget);
   });
 
   testHome('the header avatar uses the public URL of the path', (tester) async {
@@ -169,7 +174,7 @@ void main() {
       );
       await pump(tester);
       expect(find.text('Timed out'), findsOneWidget);
-      expect(find.text('Total Balance'), findsOneWidget);
+      expect(find.text('Total balance'), findsOneWidget);
       await tester.tap(find.text('Retry'));
       verify(() => bloc.add(const DashboardRefreshed())).called(1);
     });
@@ -204,7 +209,7 @@ void main() {
     controller.add(initial.copyWith(action: () => pending));
     await tester.pump();
     expect(find.byType(CupertinoActivityIndicator), findsNothing);
-    expect(find.text('Total Balance'), findsOneWidget);
+    expect(find.text('Total balance'), findsOneWidget);
 
     controller.add(
       initial.copyWith(
@@ -230,20 +235,18 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.byType(CupertinoActivityIndicator), findsNothing);
-    expect(
-      tester.widget<Text>(find.byKey(const ValueKey('home-total-saved'))).data,
-      'Rs. 300',
-    );
+    expect(find.text('Total balance'), findsOneWidget);
   });
 
   testHome('only the parts whose data changed rebuild', (tester) async {
     final controller = StreamController<DashboardState>();
     addTearDown(controller.close);
     final initial = ready(
-      incomes: [
-        IncomeEntity(
-          id: 'i-1',
-          type: IncomeType.salary,
+      spendings: [
+        SpendingEntity(
+          id: 'x-1',
+          category: SpendingCategory.food,
+          description: 'Lunch',
           amount: 100,
           date: morning,
         ),
@@ -252,10 +255,10 @@ void main() {
     whenListen(bloc, controller.stream, initialState: initial);
     await pump(tester);
 
-    final card = find.byKey(const ValueKey('home-income-i-1'));
-    final saved = find.byKey(const ValueKey('home-total-saved'));
-    final cardBefore = tester.widget(card);
-    final savedBefore = tester.widget(saved);
+    final row = find.byKey(const ValueKey('home-spending-x-1'));
+    final balance = find.byKey(const ValueKey('home-total-balance'));
+    final rowBefore = tester.widget(row);
+    final balanceBefore = tester.widget(balance);
 
     // An action alone rebuilds nothing.
     controller.add(
@@ -271,71 +274,87 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(identical(tester.widget(card), cardBefore), isTrue);
-    expect(identical(tester.widget(saved), savedBefore), isTrue);
+    expect(identical(tester.widget(row), rowBefore), isTrue);
+    expect(identical(tester.widget(balance), balanceBefore), isTrue);
 
-    // A savings change rebuilds the balance card but not the carousel.
+    // An income rebuilds the balance but not the spendings.
     controller.add(
       initial.copyWith(
-        savings: [
-          SavingEntity(
-            id: 's-1',
-            category: SavingsCategory.other,
-            description: 'Rainy day',
-            totalAmount: 100,
-            savedAmount: 40,
-            deadline: DateTime(2027),
+        incomes: [
+          IncomeEntity(
+            id: 'i-1',
+            type: IncomeType.salary,
+            amount: 500,
+            date: morning,
           ),
         ],
       ),
     );
     await tester.pump();
     await tester.pump();
-    expect(identical(tester.widget(card), cardBefore), isTrue);
-    expect(tester.widget<Text>(saved).data, 'Rs. 40');
+    expect(identical(tester.widget(row), rowBefore), isTrue);
+    expect(tester.widget<Text>(balance).data, 'Rs. 400');
   });
 
-  for (final scale in [1.0, 1.3, 1.5]) {
-    testHome('the balance card fits its content at text scale $scale', (
-      tester,
-    ) async {
-      // It used to have a fixed 270.h height and overflowed by a fraction
-      // of a pixel at 1.3.
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      when(() => bloc.state).thenReturn(
-        ready(
-          user: const UserEntity(firstName: 'A', currency: 'PKR'),
-          savings: [
-            SavingEntity(
-              id: 'g-1',
-              category: SavingsCategory.other,
-              description: 'Goal',
-              totalAmount: 1000000,
-              savedAmount: 123456.78,
-              deadline: DateTime(2027, 1, 1),
-            ),
-          ],
-        ),
-      );
-      await pump(tester);
-      expect(tester.takeException(), isNull);
-      final card = tester.getRect(
-        find.ancestor(
-          of: find.text('Total Balance'),
-          matching: find.byType(GradientCard),
-        ),
-      );
-      // Never shorter than the design height; taller only when needed.
-      expect(card.height, greaterThanOrEqualTo(270 - 0.01));
-      final saved = tester.getRect(find.textContaining('Total saved'));
-      expect(saved.bottom, lessThanOrEqualTo(card.bottom));
-    });
+  for (final size in const [Size(393, 873), Size(360, 640)]) {
+    for (final scale in [1.0, 1.3, 1.6]) {
+      testHome('the sky fits its figures at $size and text scale $scale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        when(() => bloc.state).thenReturn(
+          ready(
+            user: const UserEntity(firstName: 'A', currency: 'PKR'),
+            incomes: [
+              IncomeEntity(
+                id: 'i-1',
+                type: IncomeType.salary,
+                amount: 99999999.99,
+                date: DateTime(2026, 3, 2),
+              ),
+            ],
+            spendings: [
+              SpendingEntity(
+                id: 'x-1',
+                category: SpendingCategory.food,
+                amount: 12345678.9,
+                date: DateTime(2026, 3, 10),
+              ),
+            ],
+          ),
+        );
+        await pump(tester, size: size);
+        expect(tester.takeException(), isNull);
+        final sky = tester.getRect(find.byType(AuroraSky));
+        for (final key in [
+          'home-total-balance',
+          'home-month-income',
+          'home-month-spending',
+        ]) {
+          final figure = tester.getRect(find.byKey(ValueKey(key)));
+          expect(figure.left, greaterThanOrEqualTo(sky.left), reason: key);
+          expect(figure.right, lessThanOrEqualTo(sky.right), reason: key);
+          expect(figure.bottom, lessThan(sky.bottom), reason: key);
+        }
+        // The fox stays clear of the figures.
+        final fox = tester.getRect(
+          find.descendant(
+            of: find.byType(AuroraSky),
+            matching: find.byType(SvgPicture),
+          ),
+        );
+        expect(
+          fox.overlaps(
+            tester.getRect(find.byKey(const ValueKey('home-month-spending'))),
+          ),
+          isFalse,
+        );
+      });
+    }
   }
 
-  testHome('balance card: all-time balance, this month, total saved', (
-    tester,
-  ) async {
+  testHome('the sky shows the all-time balance and this month', (tester) async {
     when(() => bloc.state).thenReturn(
       ready(
         user: const UserEntity(firstName: 'A', currency: 'USD'),
@@ -367,26 +386,16 @@ void main() {
             date: DateTime(2026, 1, 5),
           ),
         ],
-        savings: [
-          SavingEntity(
-            id: 's-1',
-            category: SavingsCategory.property,
-            description: 'House',
-            totalAmount: 10000,
-            savedAmount: 1200,
-            deadline: DateTime(2030),
-          ),
-        ],
       ),
     );
     await pump(tester);
     String textOf(String key) =>
         tester.widget<Text>(find.byKey(ValueKey(key))).data!;
     expect(textOf('home-total-balance'), r'$1,149.50');
-    expect(find.text('This month'), findsOneWidget);
-    expect(textOf('home-month-income'), r'+$1,000');
-    expect(textOf('home-month-spending'), r'-$250.50');
-    expect(textOf('home-total-saved'), r'$1,200');
+    expect(find.text('In this month'), findsOneWidget);
+    expect(find.text('Out this month'), findsOneWidget);
+    expect(textOf('home-month-income'), '+1,000');
+    expect(textOf('home-month-spending'), '-250.50');
   });
 
   testHome('the month figures move to the new month at a rollover with no '
@@ -425,69 +434,51 @@ void main() {
     );
     String textOf(String key) =>
         tester.widget<Text>(find.byKey(ValueKey(key))).data!;
-    expect(textOf('home-month-income'), r'+$1,000');
-    expect(textOf('home-month-spending'), r'-$250');
+    expect(textOf('home-month-income'), '+1,000');
+    expect(textOf('home-month-spending'), '-250');
 
     now = DateTime(2026, 4, 1, 0, 0, 30);
     await tester.pump(const Duration(minutes: 1));
-    expect(textOf('home-month-income'), r'$0');
-    expect(textOf('home-month-spending'), r'$0');
+    expect(textOf('home-month-income'), '0');
+    expect(textOf('home-month-spending'), '0');
     expect(textOf('home-total-balance'), r'$750');
   });
 
-  group('income carousel', () {
-    testHome('shows the 5 most recent with relative times', (tester) async {
-      final incomes = [
-        for (var i = 0; i < 6; i++)
-          IncomeEntity(
-            id: 'i-$i',
-            type: IncomeType.values[i % IncomeType.values.length],
-            amount: 1000.0 * (i + 1),
-            date: morning.subtract(Duration(days: i)),
-          ),
-      ];
-      when(() => bloc.state).thenReturn(ready(incomes: incomes));
-      await pump(tester);
-      expect(find.byKey(const ValueKey('home-incomes-empty')), findsNothing);
-
-      // Cards past the viewport are built lazily; count from the list.
-      final list = find.byKey(const ValueKey('home-incomes'));
-      final view = tester.widget<ListView>(list);
-      expect(
-        (view.childrenDelegate as SliverChildBuilderDelegate).childCount,
-        5,
-      );
-
-      final first = tester.widget<IncomeCardPreview>(
-        find.byKey(const ValueKey('home-income-i-0')),
-      );
-      expect(first.title, 'Salary');
-      expect(first.amount, 'Rs. 1,000');
-      expect(first.time, 'Just now');
-
-      final second = tester.widget<IncomeCardPreview>(
-        find.byKey(const ValueKey('home-income-i-1')),
-      );
-      expect(second.time, 'Yesterday');
-      expect(second.amount, 'Rs. 2,000');
-
-      await tester.drag(list, const Offset(-1200, 0));
-      await tester.pumpAndSettle();
-      final last = tester.widget<IncomeCardPreview>(
-        find.byKey(const ValueKey('home-income-i-4')),
-      );
-      expect(last.time, '4 days ago');
-      expect(find.byKey(const ValueKey('home-income-i-5')), findsNothing);
-    });
-
-    testHome('shows an empty state when there are no incomes', (tester) async {
+  for (final (key, kind) in const [
+    ('home-month-income', TransactionKind.income),
+    ('home-month-spending', TransactionKind.spending),
+  ]) {
+    testHome('$key opens its list', (tester) async {
       when(() => bloc.state).thenReturn(ready());
-      await pump(tester);
-      expect(find.byKey(const ValueKey('home-incomes-empty')), findsOneWidget);
-      expect(find.text('No incomes yet'), findsOneWidget);
-      expect(find.byType(IncomeCardPreview), findsNothing);
+      final controller = CupertinoTabController();
+      addTearDown(controller.dispose);
+      final segment = ValueNotifier(
+        kind == TransactionKind.income
+            ? TransactionKind.spending
+            : TransactionKind.income,
+      );
+      addTearDown(segment.dispose);
+      tester.view.physicalSize = const Size(393 * 3, 873 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpApp(
+        TabSwitcher(
+          controller: controller,
+          child: TransactionsSegmentScope(
+            notifier: segment,
+            child: HomeScreen(clock: () => morning),
+          ),
+        ),
+        blocs: [
+          BlocProvider<DashboardBloc>.value(value: bloc),
+          BlocProvider<ProfileBloc>.value(value: profileBloc),
+        ],
+      );
+      await tester.tap(find.byKey(ValueKey(key)));
+      expect(controller.index, AppTab.transactions.index);
+      expect(segment.value, kind);
     });
-  });
+  }
 
   group('expense chart', () {
     SpendingEntity spent(String id, double amount, DateTime date) =>
@@ -499,7 +490,7 @@ void main() {
           date: date,
         );
 
-    testHome('shows this week Monday to Sunday, today in green', (
+    testHome('shows this week Monday to Sunday, today highlighted', (
       tester,
     ) async {
       when(() => bloc.state).thenReturn(
@@ -523,14 +514,16 @@ void main() {
       expect(groups, hasLength(7));
       final amounts = [for (final g in groups) g.barRods.single.toY];
       expect(amounts, [0, 0, 800, 0, 0, 0, 500]);
-      final colors = [for (final g in groups) g.barRods.single.color];
-      expect(colors.last, AppColors.lightGreen);
-      expect(colors.take(6).every((c) => c == AppColors.white), isTrue);
-      expect(find.text('Spent this week'), findsOneWidget);
+      expect(groups.last.barRods.single.gradient, isNotNull);
+      for (final g in groups.take(6)) {
+        expect(g.barRods.single.gradient, isNull);
+        expect(g.barRods.single.color, AppColors.barIdle);
+      }
+      expect(find.text('This week'), findsOneWidget);
       expect(find.byKey(const ValueKey('chart-label-6')), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('chart-label-6'))).data,
-        'Sun',
+        'S',
       );
       expect(find.text('Rs. 1,300'), findsOneWidget);
       expect(find.text('Rs. 3,280.00'), findsNothing);
@@ -564,8 +557,8 @@ void main() {
             200, 0, 300, 0, 0, 0, 0, //
           ],
         );
-        expect(groups[2].barRods.single.color, AppColors.lightGreen);
-        expect(groups.last.barRods.single.color, AppColors.white);
+        expect(groups[2].barRods.single.gradient, isNotNull);
+        expect(groups.last.barRods.single.gradient, isNull);
       },
     );
 
@@ -617,10 +610,11 @@ void main() {
     var now = DateTime(2026, 3, 15, 11, 58);
     when(() => bloc.state).thenReturn(
       ready(
-        incomes: [
-          IncomeEntity(
-            id: 'i-0',
-            type: IncomeType.salary,
+        spendings: [
+          SpendingEntity(
+            id: 'x-0',
+            category: SpendingCategory.food,
+            description: 'Lunch',
             amount: 10,
             date: DateTime(2026, 3, 15, 11, 58),
           ),
@@ -634,19 +628,13 @@ void main() {
         BlocProvider<ProfileBloc>.value(value: profileBloc),
       ],
     );
-    String timeText() =>
-        tester
-            .widget<IncomeCardPreview>(
-              find.byKey(const ValueKey('home-income-i-0')),
-            )
-            .time;
     expect(find.text('Good morning'), findsOneWidget);
-    expect(timeText(), 'Just now');
+    expect(find.text('Food, Just now'), findsOneWidget);
 
     now = DateTime(2026, 3, 15, 12, 3);
     await tester.pump(const Duration(minutes: 1));
     expect(find.text('Good afternoon'), findsOneWidget);
-    expect(timeText(), '5m ago');
+    expect(find.text('Food, 5m ago'), findsOneWidget);
 
     // Coming back to the foreground refreshes at once.
     now = DateTime(2026, 3, 15, 19, 0);
@@ -654,38 +642,29 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     expect(find.text('Good evening'), findsOneWidget);
-    expect(find.byKey(const ValueKey('greeting-moon')), findsOneWidget);
-    expect(timeText(), '7h ago');
+    expect(find.text('Food, 7h ago'), findsOneWidget);
   });
 
   group('greeting', () {
-    testHome('daytime shows the sun', (tester) async {
+    testHome('morning', (tester) async {
       when(() => bloc.state).thenReturn(ready());
       await pump(tester, now: morning);
       expect(find.text('Good morning'), findsOneWidget);
-      expect(find.byKey(const ValueKey('greeting-sun')), findsOneWidget);
-      expect(find.byKey(const ValueKey('greeting-moon')), findsNothing);
     });
 
-    testHome('night shows the moon', (tester) async {
+    testHome('night', (tester) async {
       when(() => bloc.state).thenReturn(ready());
       await pump(tester, now: night);
       expect(find.text('Good night'), findsOneWidget);
-      expect(find.byKey(const ValueKey('greeting-moon')), findsOneWidget);
-      expect(find.byKey(const ValueKey('greeting-sun')), findsNothing);
     });
 
-    test('greetingFor and isDaytime boundaries', () {
+    test('greetingFor boundaries', () {
       DateTime at(int h) => DateTime(2026, 1, 1, h);
       expect(greetingFor(at(4)), 'Good night');
       expect(greetingFor(at(5)), 'Good morning');
       expect(greetingFor(at(12)), 'Good afternoon');
       expect(greetingFor(at(17)), 'Good evening');
       expect(greetingFor(at(21)), 'Good night');
-      expect(isDaytime(at(5)), isFalse);
-      expect(isDaytime(at(6)), isTrue);
-      expect(isDaytime(at(17)), isTrue);
-      expect(isDaytime(at(18)), isFalse);
     });
   });
 
@@ -705,7 +684,7 @@ void main() {
     whenListen(bloc, controller.stream, initialState: initial);
     await pump(tester);
 
-    await tester.drag(find.text('Total Balance'), const Offset(0, 400));
+    await tester.drag(find.text('Total balance'), const Offset(0, 400));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     verify(() => bloc.add(const DashboardRefreshed())).called(1);

@@ -12,7 +12,6 @@
 // Income and spending rows are removed at the end; the two contributions
 // (and the goal's saved amount) stay until the next `supabase db reset`.
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart' show LinearProgressIndicator;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -34,9 +33,7 @@ import 'helpers.dart';
 const _goalId = '00000000-0000-4000-9000-000000000003';
 
 Future<void> tapTab(WidgetTester tester, int index) async {
-  final bar = tester.getRect(find.byType(CupertinoTabBar));
-  final slot = bar.width / 4;
-  await tester.tapAt(Offset(bar.left + slot * (index + 0.5), bar.center.dy));
+  await tester.tap(find.byKey(ValueKey('tab-$index')));
   await tester.pump(const Duration(milliseconds: 500));
 }
 
@@ -130,9 +127,9 @@ void main() {
       await tester.tap(find.text('Income').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tapKey(tester, 'transactions-add');
-      await pumpUntil(tester, find.text('Add Income'));
+      await pumpUntil(tester, find.text('Add income'));
       await tapKey(tester, 'transaction-category-salary');
-      await tester.enterText(field('transaction-amount'), '1234');
+      await typeAmount(tester, '1234');
       await tester.enterText(field('transaction-description'), '$tag bonus');
       await tapKey(tester, 'transaction-save');
       await confirmDialog(tester);
@@ -148,22 +145,9 @@ void main() {
       expect(incomeRow['type'], 'Salary');
       expect(homeBalance(), money(startBalance + 1234));
 
-      // Home: the balance went up by 1234 and the income leads the carousel.
+      // Home: the balance went up by 1234.
       await tapTab(tester, 0);
       await pumpUntil(tester, find.byType(HomeScreen));
-      final homeIncome = find.byKey(
-        ValueKey('home-income-$incomeId'),
-        skipOffstage: false,
-      );
-      expect(homeIncome, findsOneWidget);
-      expect(
-        find.descendant(
-          of: homeIncome,
-          matching: find.text(money(1234), skipOffstage: false),
-          skipOffstage: false,
-        ),
-        findsOneWidget,
-      );
       expect(homeBalance(), money(startBalance + 1234));
 
       // ---- Income: edit to 2000 -----------------------------------------
@@ -171,8 +155,8 @@ void main() {
       final incomeCard = find.byKey(ValueKey('transaction-income-$incomeId'));
       await pumpUntil(tester, incomeCard);
       await tester.tap(incomeCard);
-      await pumpUntil(tester, find.text('Edit Income'));
-      await tester.enterText(field('transaction-amount'), '2000');
+      await pumpUntil(tester, find.text('Edit income'));
+      await typeAmount(tester, '2000');
       await tapKey(tester, 'transaction-save');
       await confirmDialog(tester);
       final editedIncome =
@@ -183,14 +167,6 @@ void main() {
               .single();
       expect((editedIncome['amount'] as num).toDouble(), 2000);
       expect(homeBalance(), money(startBalance + 2000));
-      expect(
-        find.descendant(
-          of: homeIncome,
-          matching: find.text(money(2000), skipOffstage: false),
-          skipOffstage: false,
-        ),
-        findsOneWidget,
-      );
 
       // ---- Income: delete (confirmed) -----------------------------------
       await tester.longPress(incomeCard);
@@ -204,16 +180,15 @@ void main() {
         isEmpty,
       );
       expect(incomeCard, findsNothing);
-      expect(homeIncome, findsNothing);
       expect(homeBalance(), money(startBalance));
 
       // ---- Spending: add ------------------------------------------------
       await tester.tap(find.text('Spendings').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tapKey(tester, 'transactions-add');
-      await pumpUntil(tester, find.text('Add Spending'));
+      await pumpUntil(tester, find.text('Add spending'));
       await tapKey(tester, 'transaction-category-food');
-      await tester.enterText(field('transaction-amount'), '250');
+      await typeAmount(tester, '250');
       await tester.enterText(field('transaction-description'), '$tag lunch');
       await tapKey(tester, 'transaction-save');
       await confirmDialog(tester);
@@ -237,40 +212,43 @@ void main() {
 
       // ---- Savings goal: Add money 1000 ---------------------------------
       await tapTab(tester, 3);
-      await pumpUntil(tester, find.text('My Active Savings'));
+      await pumpUntil(
+        tester,
+        find.byKey(const ValueKey('savings-total-saved')),
+      );
       await tapKey(tester, 'savings-goal-$_goalId');
       await pumpUntil(tester, find.byType(SavingDetailScreen));
       final saved = find.byKey(const ValueKey('saving-detail-saved'));
       await pumpUntil(tester, saved);
-      expect(tester.widget<Text>(saved).data, money(30000));
+      expect(tester.widget<Text>(saved).data, plainAmount(30000));
       double progress() =>
           tester
-              .widget<LinearProgressIndicator>(
+              .widget<GoalArc>(
                 find.byKey(const ValueKey('saving-detail-progress')),
               )
-              .value!;
+              .value;
       expect(progress(), closeTo(0.5, 1e-9));
       // The seeded history has loaded.
       await pumpUntil(tester, find.text('Opening deposit'));
 
       await tapKey(tester, 'saving-add-money');
       await pumpUntil(tester, find.byType(ContributionSheet));
-      await tester.enterText(field('contribution-amount'), '1000');
+      await typeAmount(tester, '1000');
       await tester.enterText(field('contribution-note'), '$tag deposit');
       await tapKey(tester, 'contribution-save');
       await confirmDialog(tester);
-      expect(tester.widget<Text>(saved).data, money(31000));
+      expect(tester.widget<Text>(saved).data, plainAmount(31000));
       expect(progress(), closeTo(31000 / 60000, 1e-9));
       await pumpUntil(tester, find.text('$tag deposit'));
 
       // ---- Withdraw 500 -------------------------------------------------
       await tapKey(tester, 'saving-withdraw');
       await pumpUntil(tester, find.byType(ContributionSheet));
-      await tester.enterText(field('contribution-amount'), '500');
+      await typeAmount(tester, '500');
       await tester.enterText(field('contribution-note'), '$tag withdrawal');
       await tapKey(tester, 'contribution-save');
       await confirmDialog(tester);
-      expect(tester.widget<Text>(saved).data, money(30500));
+      expect(tester.widget<Text>(saved).data, plainAmount(30500));
       expect(progress(), closeTo(30500 / 60000, 1e-9));
       await pumpUntil(tester, find.text('$tag withdrawal'));
 
@@ -297,7 +275,7 @@ void main() {
       // ---- Overdraw: the form refuses it --------------------------------
       await tapKey(tester, 'saving-withdraw');
       await pumpUntil(tester, find.byType(ContributionSheet));
-      await tester.enterText(field('contribution-amount'), '40000');
+      await typeAmount(tester, '40000');
       await tapKey(tester, 'contribution-save');
       await pumpUntil(
         tester,
@@ -320,7 +298,7 @@ void main() {
       await pumpUntil(tester, overdrawError);
       expect(find.textContaining('Instance of'), findsNothing);
       await confirmDialog(tester, title: 'Error');
-      expect(tester.widget<Text>(saved).data, money(30500));
+      expect(tester.widget<Text>(saved).data, plainAmount(30500));
       expect(
         await client
             .from('saving_contributions')

@@ -27,12 +27,12 @@ class UserAvatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(colors: AppColors.roundedButtonGradient),
+        color: AppColors.lilac,
       ),
       child: Text(
         initialOf(firstName),
         style: TextStyle(
-          color: AppColors.white,
+          color: AppColors.night,
           fontSize: size * 0.42,
           fontWeight: FontWeight.w700,
         ),

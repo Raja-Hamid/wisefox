@@ -1,66 +1,119 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wisefox/core/common/widgets/aurora_content.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
+/// A row of the Profile and Settings lists: [icon] in a tinted circle (or a
+/// [leading] widget of the same size), the [title], and on the right an
+/// optional [value], [trailing] widget or chevron.
+///
+/// It is announced as one button, or as plain text without [onTap].
 class ProfileTile extends StatelessWidget {
   final String title;
-  final IconData leadingIcon;
-  final IconData trailingIcon;
-  final void Function()? onTap;
+  final String? subtitle;
+  final IconData? icon;
+  final Widget? leading;
+  final String? value;
+  final Widget? trailing;
+
+  /// Shows a chevron: the row opens another screen.
+  final bool chevron;
+
+  /// Red: the row leads to deleting something for good.
+  final bool danger;
+  final VoidCallback? onTap;
 
   const ProfileTile({
     super.key,
     required this.title,
-    required this.leadingIcon,
-    required this.trailingIcon,
+    this.subtitle,
+    this.icon,
+    this.leading,
+    this.value,
+    this.trailing,
+    this.chevron = false,
+    this.danger = false,
     this.onTap,
-  });
+  }) : assert((icon == null) != (leading == null));
+
+  /// Diameter of the leading circle.
+  static double get leadingSize => 40.r;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        color: CupertinoColors.transparent,
-        child: Column(
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  padding: EdgeInsets.all(10.r),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.all(Radius.circular(10.r)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: CupertinoColors.black.withValues(alpha: 0.05),
-                        blurRadius: 5,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Icon(leadingIcon, color: AppColors.darkBlue),
+    final row = Padding(
+      padding: EdgeInsets.symmetric(vertical: 9.h),
+      child: Row(
+        children: [
+          leading ??
+              IconCircle(
+                size: leadingSize,
+                background:
+                    danger ? AppColors.dangerSoft : AppColors.tintIndigo,
+                child: Icon(
+                  icon,
+                  size: 20.r,
+                  color: danger ? AppColors.danger : AppColors.indigo,
                 ),
-                SizedBox(width: 15.w),
+              ),
+          SizedBox(width: 14.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
                   title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: AppColors.black,
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
+                    color: danger ? AppColors.danger : AppColors.ink,
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const Spacer(),
-                Icon(trailingIcon, color: AppColors.darkBlue),
+                if (subtitle != null)
+                  Padding(
+                    padding: EdgeInsets.only(top: 1.h),
+                    child: Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: AppColors.muted, fontSize: 13.sp),
+                    ),
+                  ),
               ],
             ),
-            SizedBox(height: 5.h),
-            Divider(thickness: 0.25.h),
+          ),
+          if (value != null) ...[
+            SizedBox(width: 12.w),
+            Expanded(
+              child: Text(
+                value!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: TextStyle(color: AppColors.muted, fontSize: 14.sp),
+              ),
+            ),
           ],
-        ),
+          if (trailing != null) ...[SizedBox(width: 12.w), trailing!],
+          if (chevron) ...[
+            SizedBox(width: 12.w),
+            Icon(
+              CupertinoIcons.chevron_forward,
+              size: 16.r,
+              color: AppColors.muted,
+            ),
+          ],
+        ],
       ),
+    );
+    if (onTap == null) return MergeSemantics(child: row);
+    return CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size.square(kMinInteractiveDimensionCupertino),
+      onPressed: onTap,
+      child: row,
     );
   }
 }

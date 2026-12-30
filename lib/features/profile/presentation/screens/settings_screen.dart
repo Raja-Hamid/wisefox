@@ -2,8 +2,8 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:wisefox/core/common/widgets/back_chevron_button.dart';
-import 'package:wisefox/core/common/widgets/background_gradient.dart';
+import 'package:wisefox/core/common/widgets/aurora_content.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
@@ -12,9 +12,10 @@ import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
 import 'package:wisefox/features/profile/presentation/screens/change_password_screen.dart';
 import 'package:wisefox/features/profile/presentation/screens/delete_account_screen.dart';
 import 'package:wisefox/features/profile/presentation/widgets/confirm_sign_out.dart';
+import 'package:wisefox/features/profile/presentation/widgets/profile_tile.dart';
 
 /// Settings: display currency, change password, about, sign out and
-/// account deletion. Pushed from the Profile screen's Settings tile.
+/// account deletion. Pushed from the Profile screen's Settings row.
 ///
 /// Feedback for the currency change and sign-out comes from the shell's
 /// ProfileFeedbackListener; sign-out navigation from the session gate.
@@ -31,22 +32,6 @@ class SettingsScreen extends StatefulWidget {
       info.buildNumber.isEmpty
           ? info.version
           : '${info.version} (${info.buildNumber})';
-
-  /// The grey of iOS grouped-list headers and footers: about 5:1 on
-  /// eggWhite (AppColors.darkGrey is just under 4.5:1).
-  static const sectionTextColor = AppColors.sectionGrey;
-
-  /// Section headers: small grey capitals, as in iOS Settings.
-  static TextStyle headerStyle() => TextStyle(
-    color: sectionTextColor,
-    fontSize: 13.sp,
-    fontWeight: FontWeight.w500,
-    letterSpacing: 0.3,
-  );
-
-  /// Section footers (explanations under a group).
-  static TextStyle footerStyle() =>
-      TextStyle(color: sectionTextColor, fontSize: 12.sp);
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -70,106 +55,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      child: BackgroundGradient(
-        child: Column(
-          children: [
-            SizedBox(height: MediaQuery.of(context).padding.top + 8.h),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10.w),
-              child: Row(
-                children: [
-                  BackChevronButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Settings',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 22.sp,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  // Same width as the back button, so the title stays
-                  // centred.
-                  const SizedBox(width: kMinInteractiveDimensionCupertino),
-                ],
-              ),
-            ),
-            SizedBox(height: 20.h),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: AppColors.eggWhite,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(30.0.r),
-                    topRight: Radius.circular(30.0.r),
-                  ),
-                ),
-                child: ListView(
-                  key: const ValueKey('settings-list'),
-                  padding: EdgeInsets.only(
-                    top: 10.h,
-                    bottom: MediaQuery.of(context).padding.bottom + 20.h,
-                  ),
+    return AuroraPage(
+      scrollKey: const ValueKey('settings-list'),
+      titleBar: const AuroraTitleBar(title: 'Settings'),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            24.w,
+            0,
+            24.w,
+            MediaQuery.paddingOf(context).bottom + 32.h,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _currencySection(),
+                SizedBox(height: 20.h),
+                _Section(
+                  title: 'Account',
                   children: [
-                    _currencySection(),
-                    _section(
-                      header: 'Account',
-                      children: [
-                        CupertinoListTile(
-                          key: const ValueKey('settings-change-password'),
-                          leading: _icon(CupertinoIcons.lock),
-                          title: _title('Change Password'),
-                          trailing: const CupertinoListTileChevron(),
-                          onTap:
-                              () => _push((_) => const ChangePasswordScreen()),
-                        ),
-                        CupertinoListTile(
-                          key: const ValueKey('settings-sign-out'),
-                          leading: _icon(CupertinoIcons.square_arrow_left),
-                          title: _title('Sign Out'),
-                          onTap: () => confirmSignOut(context),
-                        ),
-                      ],
+                    ProfileTile(
+                      key: const ValueKey('settings-change-password'),
+                      icon: CupertinoIcons.lock,
+                      title: 'Change password',
+                      chevron: true,
+                      onTap: () => _push((_) => const ChangePasswordScreen()),
                     ),
-                    _aboutSection(),
-                    _section(
-                      header: 'Danger zone',
-                      footer:
-                          'Permanently deletes your account and all of its '
-                          'data. This cannot be undone.',
-                      children: [
-                        CupertinoListTile(
-                          key: const ValueKey('settings-delete-account'),
-                          leading: _icon(
-                            CupertinoIcons.delete,
-                            color: CupertinoColors.destructiveRed,
-                          ),
-                          title: _title(
-                            'Delete Account',
-                            color: CupertinoColors.destructiveRed,
-                          ),
-                          trailing: const CupertinoListTileChevron(),
-                          onTap:
-                              () => _push((_) => const DeleteAccountScreen()),
-                        ),
-                      ],
+                    ProfileTile(
+                      key: const ValueKey('settings-sign-out'),
+                      icon: CupertinoIcons.square_arrow_left,
+                      title: 'Sign out',
+                      onTap: () => confirmSignOut(context),
                     ),
                   ],
                 ),
-              ),
+                SizedBox(height: 20.h),
+                _aboutSection(),
+                SizedBox(height: 20.h),
+                _Section(
+                  title: 'Danger zone',
+                  footer:
+                      'Permanently deletes your account and all of its '
+                      'data. This cannot be undone.',
+                  children: [
+                    ProfileTile(
+                      key: const ValueKey('settings-delete-account'),
+                      icon: CupertinoIcons.delete,
+                      title: 'Delete account',
+                      danger: true,
+                      chevron: true,
+                      onTap: () => _push((_) => const DeleteAccountScreen()),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -180,23 +124,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
               (state.profile?.currency ?? SettingsScreen.defaultCurrency)
                   .toUpperCase(),
       builder: (context, selected) {
-        return _section(
-          header: 'Currency',
+        return _Section(
+          title: 'Currency',
           footer: 'Amounts are shown in this currency. They are not converted.',
           children: [
             for (final entry in currencyNames.entries)
-              CupertinoListTile(
+              ProfileTile(
                 key: ValueKey('settings-currency-${entry.key}'),
-                leading: _CurrencySymbol(currencySymbols[entry.key]!.trim()),
-                title: _title(entry.value),
-                subtitle: Text(entry.key),
+                leading: _CurrencySymbol(
+                  currencySymbols[entry.key]!.trim(),
+                  selected: entry.key == selected,
+                ),
+                title: entry.value,
+                subtitle: entry.key,
                 trailing:
                     entry.key == selected
                         ? Icon(
-                          CupertinoIcons.check_mark,
+                          CupertinoIcons.check_mark_circled_solid,
                           key: const ValueKey('settings-currency-selected'),
-                          color: AppColors.purple,
-                          size: 20.sp,
+                          color: AppColors.indigo,
+                          size: 24.r,
                           semanticLabel: 'Selected',
                         )
                         : null,
@@ -217,90 +164,103 @@ class _SettingsScreenState extends State<SettingsScreen> {
             (info?.appName ?? '').isEmpty
                 ? SettingsScreen.fallbackAppName
                 : info!.appName;
-        return _section(
-          header: 'About',
+        return _Section(
+          title: 'About',
           children: [
-            CupertinoListTile(
+            ProfileTile(
               key: const ValueKey('settings-app-name'),
-              leading: _icon(CupertinoIcons.info),
-              title: _title('App'),
-              additionalInfo: Text(appName),
+              icon: CupertinoIcons.info,
+              title: 'App',
+              value: appName,
             ),
-            CupertinoListTile(
+            ProfileTile(
               key: const ValueKey('settings-version'),
-              leading: _icon(CupertinoIcons.number),
-              title: _title('Version'),
-              additionalInfo: Text(
-                info == null
-                    ? (snapshot.hasError ? 'Unknown' : '…')
-                    : SettingsScreen.versionLabel(info),
-              ),
+              icon: CupertinoIcons.number,
+              title: 'Version',
+              value:
+                  info == null
+                      ? (snapshot.hasError ? 'Unknown' : '…')
+                      : SettingsScreen.versionLabel(info),
             ),
           ],
         );
       },
     );
   }
-
-  Widget _section({
-    required String header,
-    String? footer,
-    required List<Widget> children,
-  }) {
-    // insetGrouped styles header and footer from the theme's text style,
-    // which has no colour here (it renders near-white on eggWhite) and a
-    // 20 pt bold header, so both get explicit styles.
-    return CupertinoListSection.insetGrouped(
-      backgroundColor: AppColors.eggWhite,
-      header: Text(header.toUpperCase(), style: SettingsScreen.headerStyle()),
-      footer:
-          footer == null
-              ? null
-              : Text(footer, style: SettingsScreen.footerStyle()),
-      children: children,
-    );
-  }
-
-  Widget _icon(IconData icon, {Color? color}) =>
-      Icon(icon, size: 22.sp, color: color ?? AppColors.darkBlue);
-
-  Widget _title(String text, {Color? color}) => Text(
-    text,
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-    style: TextStyle(
-      color: color ?? AppColors.black,
-      fontSize: 16.sp,
-      fontWeight: FontWeight.w500,
-    ),
-  );
 }
 
-/// The currency symbol in a small circle, scaled down when it is long
-/// (`AED`, `Rs.`).
-class _CurrencySymbol extends StatelessWidget {
-  final String symbol;
+/// A titled group of rows on a white card, with an optional explanation
+/// under it.
+class _Section extends StatelessWidget {
+  final String title;
+  final String? footer;
+  final List<Widget> children;
 
-  const _CurrencySymbol(this.symbol);
+  const _Section({required this.title, this.footer, required this.children});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 28.r,
-      height: 28.r,
-      padding: EdgeInsets.all(3.r),
-      decoration: const BoxDecoration(
-        color: AppColors.lightPurple,
-        shape: BoxShape.circle,
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          symbol,
-          style: TextStyle(
-            color: AppColors.darkBlue,
-            fontSize: 13.sp,
-            fontWeight: FontWeight.w700,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(title),
+        SizedBox(height: 4.h),
+        SnowCard(
+          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 6.h),
+          child: Column(
+            children: [
+              for (final (i, child) in children.indexed) ...[
+                // A hairline that starts under the titles.
+                if (i > 0)
+                  Container(
+                    height: 1,
+                    margin: EdgeInsets.only(
+                      left: ProfileTile.leadingSize + 14.w,
+                    ),
+                    color: AppColors.track,
+                  ),
+                child,
+              ],
+            ],
+          ),
+        ),
+        if (footer != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(4.w, 10.h, 4.w, 0),
+            child: Text(
+              footer!,
+              style: TextStyle(color: AppColors.muted, fontSize: 13.sp),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The currency symbol in a tinted circle, scaled down when it is long
+/// (`AED`, `Rs.`).
+class _CurrencySymbol extends StatelessWidget {
+  final String symbol;
+  final bool selected;
+
+  const _CurrencySymbol(this.symbol, {required this.selected});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconCircle(
+      size: ProfileTile.leadingSize,
+      background: selected ? AppColors.indigo : AppColors.tintIndigo,
+      child: Padding(
+        padding: EdgeInsets.all(7.r),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            symbol,
+            style: TextStyle(
+              color: selected ? AppColors.white : AppColors.indigo,
+              fontSize: 15.sp,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ),

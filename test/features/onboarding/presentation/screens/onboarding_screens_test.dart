@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
 import 'package:wisefox/features/authorization/presentation/screens/sign_in_screen.dart';
@@ -54,9 +55,18 @@ void main() {
         for (var i = 0; i < OnboardingScreens.pages.length; i++) {
           expect(tester.takeException(), isNull, reason: 'page $i');
           expect(find.text(OnboardingScreens.pages[i].title), findsOneWidget);
-          final image = tester.getSize(find.byType(Image));
-          expect(image.width, lessThanOrEqualTo(size.width));
-          expect(image.height, lessThan(size.height));
+          expect(find.text(OnboardingScreens.pages[i].body), findsOneWidget);
+          // The whole fox is on screen, above the text.
+          final fox = tester.getRect(find.byType(SvgPicture));
+          expect(fox.left, greaterThanOrEqualTo(0));
+          expect(fox.top, greaterThanOrEqualTo(0));
+          expect(fox.right, lessThanOrEqualTo(size.width));
+          expect(
+            fox.bottom,
+            lessThan(
+              tester.getRect(find.text(OnboardingScreens.pages[i].title)).top,
+            ),
+          );
           if (i < OnboardingScreens.pages.length - 1) {
             await tester.tap(find.byKey(const ValueKey('onboarding-next')));
             await tester.pumpAndSettle();
@@ -66,7 +76,35 @@ void main() {
       });
     }
 
-    testWidgets('the arrow pages through, then finishes to Sign In', (
+    testWidgets(
+      'all text can be reached on a 360x640 phone at text scale 1.6',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        await pumpAt(
+          tester,
+          const Size(360, 640),
+          OnboardingScreens(store: store),
+        );
+        final next = find.byKey(const ValueKey('onboarding-next'));
+        for (final page in OnboardingScreens.pages) {
+          expect(tester.takeException(), isNull);
+          // The test font is wide, so the page may have to scroll here.
+          await tester.ensureVisible(find.text(page.body));
+          await tester.pump();
+          expect(
+            tester.getRect(find.text(page.body)).bottom,
+            lessThan(tester.getRect(next).top),
+          );
+          if (page != OnboardingScreens.pages.last) {
+            await tester.tap(next);
+            await tester.pumpAndSettle();
+          }
+        }
+      },
+    );
+
+    testWidgets('the button pages through, then finishes to Sign In', (
       tester,
     ) async {
       await pumpAt(
@@ -81,6 +119,7 @@ void main() {
       await tester.tap(next);
       await tester.pumpAndSettle();
       expect(store.seen, isFalse);
+      expect(find.text('Get started'), findsOneWidget);
       await tester.tap(next);
       await tester.pumpAndSettle();
       expect(store.seen, isTrue);
@@ -107,6 +146,11 @@ void main() {
       testWidgets('lays out without overflow on a $name', (tester) async {
         await pumpAt(tester, size, const SplashScreen());
         expect(find.text('WiseFox'), findsOneWidget);
+        // Where the native launch screen draws it, so it doesn't jump.
+        final fox = tester.getRect(find.byType(SvgPicture));
+        expect(fox.width, closeTo(SplashScreen.foxSize.width, .5));
+        expect(fox.height, closeTo(SplashScreen.foxSize.height, .5));
+        expect((fox.center - size.center(Offset.zero)).distance, lessThan(.5));
         expect(tester.takeException(), isNull);
       });
     }

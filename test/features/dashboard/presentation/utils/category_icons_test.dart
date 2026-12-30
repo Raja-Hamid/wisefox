@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
@@ -23,9 +22,22 @@ void main() {
     }
   });
 
-  test('glyph fallbacks where no SVG fits', () {
-    expect(SavingsCategory.education.categoryIcon.icon, CupertinoIcons.book);
-    expect(IncomeType.pocketMoney.categoryIcon.isAsset, isFalse);
+  test('every category has its own tint colours', () {
+    // Slices and legends of one chart must be told apart.
+    expect({
+      for (final c in SpendingCategory.values) c.tint.chart,
+    }, hasLength(SpendingCategory.values.length));
+    expect({
+      for (final t in IncomeType.values) t.tint.chart,
+    }, hasLength(IncomeType.values.length));
+  });
+
+  test('picks the matching icon', () {
+    expect(
+      SavingsCategory.education.categoryIcon.asset,
+      'assets/icons/Book.svg',
+    );
+    expect(IncomeType.pocketMoney.categoryIcon.asset, 'assets/icons/Gift.svg');
     expect(
       SavingsCategory.vehicle.categoryIcon.asset,
       'assets/icons/Car-Icon.svg',

@@ -6,12 +6,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/features/profile/domain/entities/profile_entity.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
 import 'package:wisefox/features/profile/presentation/screens/change_password_screen.dart';
+import 'package:wisefox/features/profile/presentation/screens/delete_account_screen.dart';
 import 'package:wisefox/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:wisefox/features/profile/presentation/screens/profile_screen.dart';
 import 'package:wisefox/features/profile/presentation/screens/settings_screen.dart';
@@ -127,9 +130,9 @@ void main() {
     expect(find.text('Lovelace'), findsWidgets);
 
     await tester.enterText(fields.at(0), 'Grace');
-    await tester.tap(find.text('Update'));
+    await tester.tap(find.text('Save profile'));
     await tester.enterText(fields.at(1), 'Hopper');
-    await tester.tap(find.text('Update'));
+    await tester.tap(find.text('Save profile'));
     verify(
       () => bloc.add(
         const ProfileUpdated(firstName: 'Grace', lastName: 'Lovelace'),
@@ -209,7 +212,7 @@ void main() {
       await tester.pumpApp(const ProfileScreen(), blocs: providers());
       expect(tester.takeException(), isNull);
       expect(find.text('?'), findsOneWidget);
-      expect(find.text('Your Profile'), findsOneWidget);
+      expect(find.text('Your profile'), findsOneWidget);
     });
 
     testWidgets('shows the email under the name', (tester) async {
@@ -259,7 +262,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(CupertinoDialogAction),
-          matching: find.text('Sign Out'),
+          matching: find.text('Sign out'),
         ),
       );
       await tester.pumpAndSettle();
@@ -277,29 +280,75 @@ void main() {
       expect(find.text('Settings are coming soon.'), findsNothing);
     });
 
-    testWidgets('Edit Profile and the tiles use the brand colours, not the '
+    testWidgets('the rows use the brand colours, not the '
         'system blue', (tester) async {
       usePhoneSize(tester);
       when(() => bloc.state).thenReturn(ready);
       await tester.pumpApp(const ProfileScreen(), blocs: providers());
 
+      expect(find.byType(ProfileTile), findsNWidgets(3));
       final link = tester.renderObject<RenderParagraph>(
-        find.byKey(const ValueKey('profile-edit')),
+        find.descendant(
+          of: find.byKey(const ValueKey('profile-edit')),
+          matching: find.text('Edit profile'),
+        ),
       );
-      expect(link.text.style?.color, AppColors.white);
+      expect(link.text.style?.color, AppColors.ink);
+      // The icon in its circle and the chevron, for each row.
       final icons = find.descendant(
         of: find.byType(ProfileTile),
         matching: find.byType(Icon),
       );
-      expect(icons, findsNWidgets(4));
+      expect(icons, findsNWidgets(6));
       for (final icon in tester.widgetList<Icon>(icons)) {
-        expect(icon.color, AppColors.darkBlue);
+        expect(
+          icon.color,
+          icon.icon == CupertinoIcons.chevron_forward
+              ? AppColors.muted
+              : AppColors.indigo,
+        );
       }
 
       await tester.tap(find.byKey(const ValueKey('profile-edit')));
       await tester.pumpAndSettle();
       expect(find.byType(EditProfileScreen), findsOneWidget);
     });
+  });
+
+  group('large text on a small phone', () {
+    for (final (name, screen) in <(String, Widget)>[
+      ('Profile', const ProfileScreen()),
+      ('Edit profile', const EditProfileScreen()),
+      ('Change password', const ChangePasswordScreen()),
+      ('Settings', const SettingsScreen()),
+      ('Delete account', const DeleteAccountScreen()),
+    ]) {
+      testWidgets('$name fits, with readable text and large targets', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        PackageInfo.setMockInitialValues(
+          appName: 'WiseFox',
+          packageName: 'com.zephyro.wisefox',
+          version: '1.2.3',
+          buildNumber: '42',
+          buildSignature: '',
+        );
+        tester.view.physicalSize = const Size(720, 1280);
+        tester.view.devicePixelRatio = 2;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        when(() => bloc.state).thenReturn(ready);
+        await tester.pumpApp(screen, blocs: providers());
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        semantics.dispose();
+      });
+    }
   });
 
   group('EditProfileScreen', () {
@@ -310,7 +359,7 @@ void main() {
       when(() => bloc.state).thenReturn(ready);
       await tester.pumpApp(const EditProfileScreen(), blocs: providers());
 
-      await tester.tap(find.text('Update'));
+      await tester.tap(find.text('Save profile'));
       await tester.pump();
       expect(find.text('Please enter your name'), findsNothing);
       verify(
@@ -331,7 +380,7 @@ void main() {
 
       controller.add(ready);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Update'));
+      await tester.tap(find.text('Save profile'));
       await tester.pump();
       verify(
         () => bloc.add(
@@ -346,7 +395,7 @@ void main() {
       await tester.pumpApp(const EditProfileScreen(), blocs: providers());
 
       await tester.enterText(find.byType(CupertinoTextField).first, '');
-      await tester.tap(find.text('Update'));
+      await tester.tap(find.text('Save profile'));
       await tester.pump();
       verifyNever(() => bloc.add(any()));
       expect(find.textContaining('name'), findsWidgets);
@@ -460,7 +509,7 @@ void main() {
       await tester.pumpApp(const ChangePasswordScreen(), blocs: providers());
 
       await fill(tester, current: '');
-      await tester.tap(find.text('Update'));
+      await tester.tap(find.widgetWithText(AuroraButton, 'Change password'));
       await tester.pump();
       expect(find.text('Please enter your current password'), findsOneWidget);
       verifyNever(() => bloc.add(any()));
@@ -472,7 +521,7 @@ void main() {
       await tester.pumpApp(const ChangePasswordScreen(), blocs: providers());
 
       await fill(tester, confirm: 'different123');
-      await tester.tap(find.text('Update'));
+      await tester.tap(find.widgetWithText(AuroraButton, 'Change password'));
       await tester.pump();
       expect(find.text('Passwords do not match'), findsOneWidget);
       verifyNever(() => bloc.add(any()));
@@ -486,7 +535,7 @@ void main() {
       await tester.pumpApp(const ChangePasswordScreen(), blocs: providers());
 
       await fill(tester, current: 'samepass123', next: 'samepass123');
-      await tester.tap(find.text('Update'));
+      await tester.tap(find.widgetWithText(AuroraButton, 'Change password'));
       await tester.pump();
       expect(
         find.text('New password must be different from the current one'),
@@ -501,7 +550,7 @@ void main() {
       await tester.pumpApp(const ChangePasswordScreen(), blocs: providers());
 
       await fill(tester);
-      await tester.tap(find.text('Update'));
+      await tester.tap(find.widgetWithText(AuroraButton, 'Change password'));
       await tester.pump();
       verify(
         () => bloc.add(
@@ -529,7 +578,7 @@ void main() {
       );
       await tester.pumpApp(const ChangePasswordScreen(), blocs: providers());
       await fill(tester);
-      await tester.tap(find.text('Update'));
+      await tester.tap(find.widgetWithText(AuroraButton, 'Change password'));
       await tester.pump();
       verifyNever(() => bloc.add(any()));
     });

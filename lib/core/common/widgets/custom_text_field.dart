@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
 /// A titled form field on a white rounded box.
@@ -129,7 +130,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
             child: Icon(
               _obscured ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
               size: 20,
-              color: CupertinoColors.systemGrey,
+              color: AppColors.muted,
               semanticLabel: _obscured ? 'Show password' : 'Hide password',
             ),
           ),
@@ -141,7 +142,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
       padding: EdgeInsets.only(right: 12.w),
       child: GestureDetector(
         onTap: widget.onIconTap,
-        child: Icon(widget.icon, size: 20, color: CupertinoColors.systemGrey),
+        child: Icon(widget.icon, size: 20, color: AppColors.muted),
       ),
     );
   }
@@ -152,6 +153,8 @@ class _CustomTextFieldState extends State<CustomTextField> {
         widget.showObscureToggle && widget.obscureText
             ? _obscured
             : widget.obscureText;
+    // Shown but never edited here (a picker field has an onTap).
+    final locked = widget.readOnly && widget.onTap == null;
     return FormField<String>(
       key: _fieldKey,
       initialValue: _controller.text,
@@ -167,13 +170,13 @@ class _CustomTextFieldState extends State<CustomTextField> {
               child: Text(
                 widget.title,
                 style: TextStyle(
-                  color: AppColors.lightBlack,
-                  fontSize: 16.sp,
+                  color: AppColors.ink,
+                  fontSize: 14.sp,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-            SizedBox(height: 10.h),
+            SizedBox(height: 8.h),
             Semantics(
               label: widget.title,
               child: ConstrainedBox(
@@ -181,8 +184,20 @@ class _CustomTextFieldState extends State<CustomTextField> {
                   minHeight: kMinInteractiveDimensionCupertino,
                 ),
                 child: CupertinoTextField(
+                  scrollPadding: const EdgeInsets.fromLTRB(
+                    20,
+                    AuroraPage.fieldClearance,
+                    20,
+                    20,
+                  ),
                   controller: _controller,
                   placeholder: widget.hintedText,
+                  placeholderStyle: TextStyle(
+                    color: AppColors.muted,
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w400,
+                  ),
+                  cursorColor: AppColors.indigo,
                   keyboardType: widget.keyboardType,
                   obscureText: obscure,
                   readOnly: widget.readOnly,
@@ -192,16 +207,21 @@ class _CustomTextFieldState extends State<CustomTextField> {
                   autofillHints: widget.autofillHints ?? const <String>[],
                   onChanged: widget.onChanged,
                   onSubmitted: widget.onSubmitted,
-                  padding: EdgeInsets.all(12.r),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 16.w,
+                    vertical: 14.h,
+                  ),
                   decoration: BoxDecoration(
-                    color: AppColors.white,
+                    color: locked ? AppColors.track : AppColors.white,
                     border: Border.all(
                       color:
                           state.hasError
-                              ? CupertinoColors.systemRed.withValues(alpha: 0.6)
-                              : AppColors.darkGrey.withValues(alpha: 0.3),
+                              ? AppColors.danger
+                              : locked
+                              ? AppColors.track
+                              : AppColors.line,
                     ),
-                    borderRadius: BorderRadius.circular(15.r),
+                    borderRadius: BorderRadius.circular(18.r),
                   ),
                   prefix:
                       widget.prefixIcon != null
@@ -210,13 +230,13 @@ class _CustomTextFieldState extends State<CustomTextField> {
                             child: Icon(
                               widget.prefixIcon,
                               size: 20,
-                              color: CupertinoColors.systemGrey,
+                              color: AppColors.muted,
                             ),
                           )
                           : null,
                   suffix: _suffix(),
                   style: TextStyle(
-                    color: AppColors.black,
+                    color: locked ? AppColors.muted : AppColors.ink,
                     fontSize: 16.sp,
                     fontWeight: FontWeight.w500,
                   ),
@@ -228,10 +248,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
                 padding: EdgeInsets.only(top: 6.h, left: 12.w),
                 child: Text(
                   state.errorText!,
-                  style: TextStyle(
-                    color: CupertinoColors.systemRed,
-                    fontSize: 12.sp,
-                  ),
+                  style: TextStyle(color: AppColors.danger, fontSize: 12.sp),
                 ),
               ),
           ],

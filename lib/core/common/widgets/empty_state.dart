@@ -32,7 +32,7 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = color ?? AppColors.darkGrey;
+    final tint = color ?? AppColors.muted;
     final Widget? glyph =
         asset != null
             ? SvgPicture.asset(
@@ -52,7 +52,7 @@ class EmptyState extends StatelessWidget {
               child: Text(
                 actionLabel!,
                 style: TextStyle(
-                  color: AppColors.linkPurple,
+                  color: AppColors.link,
                   fontSize: 15.sp,
                   fontWeight: FontWeight.w600,
                 ),
@@ -71,7 +71,7 @@ class EmptyState extends StatelessWidget {
               title,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: color ?? AppColors.black,
+                color: color ?? AppColors.ink,
                 fontSize: 16.sp,
                 fontWeight: FontWeight.w600,
               ),

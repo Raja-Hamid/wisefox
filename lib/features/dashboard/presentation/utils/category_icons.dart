@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:wisefox/core/utilities/app_assets.dart';
+import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
@@ -48,7 +49,7 @@ extension IncomeTypeIcon on IncomeType {
       case IncomeType.freelance:
         return const CategoryIcon.asset(AppAssets.freelance);
       case IncomeType.pocketMoney:
-        return const CategoryIcon.glyph(CupertinoIcons.money_dollar);
+        return const CategoryIcon.asset(AppAssets.gift);
       case IncomeType.other:
         return const CategoryIcon.asset(AppAssets.dollarCircle);
     }
@@ -67,7 +68,7 @@ extension SpendingCategoryIcon on SpendingCategory {
       case SpendingCategory.shopping:
         return const CategoryIcon.asset(AppAssets.shopping);
       case SpendingCategory.other:
-        return const CategoryIcon.asset(AppAssets.emptyWallet);
+        return const CategoryIcon.asset(AppAssets.receipt);
     }
   }
 }
@@ -80,11 +81,77 @@ extension SavingsCategoryIcon on SavingsCategory {
       case SavingsCategory.property:
         return const CategoryIcon.asset(AppAssets.property);
       case SavingsCategory.education:
-        return const CategoryIcon.glyph(CupertinoIcons.book);
+        return const CategoryIcon.asset(AppAssets.book);
       case SavingsCategory.electronicGadget:
-        return const CategoryIcon.glyph(CupertinoIcons.device_phone_portrait);
+        return const CategoryIcon.asset(AppAssets.laptop);
       case SavingsCategory.other:
-        return const CategoryIcon.asset(AppAssets.savings);
+        return const CategoryIcon.asset(AppAssets.flag);
     }
   }
+}
+
+/// A category's colours: the pale [background] circle, the [foreground] icon
+/// on it, and the solid [chart] colour for slices and legends.
+class CategoryTint {
+  final Color background;
+  final Color foreground;
+  final Color chart;
+
+  const CategoryTint(this.background, this.foreground, this.chart);
+
+  static const lilac = CategoryTint(
+    AppColors.tintLilac,
+    AppColors.onTintLilac,
+    AppColors.chartLilac,
+  );
+  static const blue = CategoryTint(
+    AppColors.tintBlue,
+    AppColors.onTintBlue,
+    AppColors.chartBlue,
+  );
+  static const indigo = CategoryTint(
+    AppColors.tintIndigo,
+    AppColors.indigo,
+    AppColors.indigo,
+  );
+  static const green = CategoryTint(
+    AppColors.tintGreen,
+    AppColors.incomeText,
+    AppColors.chartGreen,
+  );
+  static const grey = CategoryTint(
+    AppColors.tintGrey,
+    AppColors.onTintGrey,
+    AppColors.chartGrey,
+  );
+}
+
+extension IncomeTypeTint on IncomeType {
+  CategoryTint get tint => switch (this) {
+    IncomeType.salary => CategoryTint.green,
+    IncomeType.business => CategoryTint.blue,
+    IncomeType.freelance => CategoryTint.lilac,
+    IncomeType.pocketMoney => CategoryTint.indigo,
+    IncomeType.other => CategoryTint.grey,
+  };
+}
+
+extension SpendingCategoryTint on SpendingCategory {
+  CategoryTint get tint => switch (this) {
+    SpendingCategory.food => CategoryTint.lilac,
+    SpendingCategory.transportation => CategoryTint.blue,
+    SpendingCategory.entertainment => CategoryTint.green,
+    SpendingCategory.shopping => CategoryTint.indigo,
+    SpendingCategory.other => CategoryTint.grey,
+  };
+}
+
+extension SavingsCategoryTint on SavingsCategory {
+  CategoryTint get tint => switch (this) {
+    SavingsCategory.vehicle => CategoryTint.blue,
+    SavingsCategory.property => CategoryTint.green,
+    SavingsCategory.education => CategoryTint.lilac,
+    SavingsCategory.electronicGadget => CategoryTint.indigo,
+    SavingsCategory.other => CategoryTint.grey,
+  };
 }

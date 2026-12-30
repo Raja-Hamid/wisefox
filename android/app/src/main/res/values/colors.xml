@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_color">#0A1F33</color>
+    <!-- AppColors.snow: the app is light in dark mode too, and Android 8 and 9
+         show this behind their navigation buttons. -->
+    <color name="snow">#F8F6FD</color>
 </resources>

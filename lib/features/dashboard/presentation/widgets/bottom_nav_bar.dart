@@ -1,9 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:wisefox/core/utilities/app_assets.dart';
-import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/core/common/widgets/glass_tab_bar.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/main_transactions_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/savings_screen.dart';
@@ -105,37 +101,6 @@ class _BottomNavBarState extends State<BottomNavBar> {
     _shownIndex = index;
   }
 
-  /// The tab icons have no visible caption, so [label] names the tab for
-  /// screen readers ("Home, Tab 1 of 4").
-  Widget _buildIcon(String assetPath, int index, String label) {
-    final bool isActive = _controller.index == index;
-    return Semantics(
-      label: label,
-      child: Container(
-        padding: EdgeInsets.all(10.r),
-        decoration:
-            isActive
-                ? const BoxDecoration(
-                  color: AppColors.darkBlue,
-                  shape: BoxShape.circle,
-                )
-                : null,
-        child: SvgPicture.asset(
-          assetPath,
-          // Not `semanticsLabel`: that makes the image its own node, and the
-          // label has to merge into the tab's tappable node.
-          excludeFromSemantics: true,
-          width: 25.w,
-          height: 25.h,
-          colorFilter: ColorFilter.mode(
-            isActive ? AppColors.white : AppColors.darkBlue,
-            BlendMode.srcIn,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _tabRoot(AppTab tab) {
     switch (tab) {
       case AppTab.home:
@@ -159,23 +124,30 @@ class _BottomNavBarState extends State<BottomNavBar> {
           notifier: _transactionsSegment,
           child: CupertinoTabScaffold(
             controller: _controller,
-            tabBar: CupertinoTabBar(
-              height: kToolbarHeight,
+            tabBar: GlassTabBar(
+              height: GlassTabBar.heightOf(context),
               onTap: _onTap,
-              border: Border.all(color: CupertinoColors.transparent),
-              backgroundColor: AppColors.white,
-              items: [
+              // Outlined, and filled for the open tab.
+              items: const [
                 BottomNavigationBarItem(
-                  icon: _buildIcon(AppAssets.home, 0, 'Home'),
+                  label: 'Home',
+                  icon: Icon(CupertinoIcons.house),
+                  activeIcon: Icon(CupertinoIcons.house_fill),
                 ),
                 BottomNavigationBarItem(
-                  icon: _buildIcon(AppAssets.emptyWallet, 1, 'Transactions'),
+                  label: 'Transactions',
+                  icon: Icon(CupertinoIcons.creditcard),
+                  activeIcon: Icon(CupertinoIcons.creditcard_fill),
                 ),
                 BottomNavigationBarItem(
-                  icon: _buildIcon(AppAssets.chartSquare, 2, 'Statistics'),
+                  label: 'Statistics',
+                  icon: Icon(CupertinoIcons.chart_bar),
+                  activeIcon: Icon(CupertinoIcons.chart_bar_fill),
                 ),
                 BottomNavigationBarItem(
-                  icon: _buildIcon(AppAssets.dollarCircle, 3, 'Savings'),
+                  label: 'Savings',
+                  icon: Icon(CupertinoIcons.flag),
+                  activeIcon: Icon(CupertinoIcons.flag_fill),
                 ),
               ],
             ),

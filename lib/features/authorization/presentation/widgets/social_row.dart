@@ -17,19 +17,21 @@ class SocialRow extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!AppFeatures.socialLogin) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.only(top: 30.h),
+      padding: EdgeInsets.only(top: 24.h),
       child: Column(
         children: [
           Text(
             label,
-            style: TextStyle(color: AppColors.offWhite, fontSize: 14.sp),
+            style: TextStyle(color: AppColors.muted, fontSize: 14.sp),
           ),
-          SizedBox(height: 30.h),
+          SizedBox(height: 14.h),
           const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _SocialButton(AppAssets.google),
+              SizedBox(width: 16),
               _SocialButton(AppAssets.microsoft),
+              SizedBox(width: 16),
               _SocialButton(AppAssets.apple),
             ],
           ),
@@ -47,18 +49,19 @@ class _SocialButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 65.r,
-      width: 65.r,
-      padding: EdgeInsets.all(15.r),
+      height: 56.r,
+      width: 56.r,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.lightGreen.withValues(alpha: 0.25),
+        color: AppColors.white,
         shape: BoxShape.circle,
+        border: Border.all(color: AppColors.line),
       ),
       child: SvgPicture.asset(
         asset,
-        colorFilter: const ColorFilter.mode(AppColors.white, BlendMode.srcIn),
-        height: 25.r,
-        width: 25.r,
+        colorFilter: const ColorFilter.mode(AppColors.ink, BlendMode.srcIn),
+        height: 22.r,
+        width: 22.r,
       ),
     );
   }

@@ -1,16 +1,20 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:wisefox/core/utilities/app_assets.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
+import 'package:wisefox/core/common/widgets/aurora_sky.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/dependency_injection.dart';
 import 'package:wisefox/features/authorization/presentation/screens/sign_in_screen.dart';
 import 'package:wisefox/features/onboarding/data/onboarding_store.dart';
 
-/// One onboarding page: its illustration and caption.
-typedef OnboardingPage = ({String image, String title});
+/// One onboarding page: its text, and where the fox sits on the snow
+/// ([foxX], 0 left to 1 right) and how big it is (in design pixels).
+typedef OnboardingPage =
+    ({String title, String body, double foxX, double foxWidth});
 
 class OnboardingScreens extends StatefulWidget {
   /// Defaults to the registered [OnboardingStore].
@@ -20,16 +24,23 @@ class OnboardingScreens extends StatefulWidget {
 
   static const List<OnboardingPage> pages = [
     (
-      image: AppAssets.wallet,
-      title: 'Easily track your daily\nincome and expenses.',
+      title: 'Know where your\nmoney goes',
+      body: 'Add what comes in and what goes out. WiseFox keeps the totals.',
+      foxX: .5,
+      foxWidth: 164,
     ),
     (
-      image: AppAssets.safebox,
-      title: 'Your data is protected with\nbank-level security standards.',
+      title: 'See what each\nweek costs you',
+      body:
+          'Compare your weeks, months and years, and see which categories cost the most.',
+      foxX: .73,
+      foxWidth: 116,
     ),
     (
-      image: AppAssets.money,
-      title: 'Visualize your spending habits\nand make smarter decisions.',
+      title: 'Save up for\nwhat you want',
+      body: 'Set a goal and a deadline, then watch it fill as you add money.',
+      foxX: .36,
+      foxWidth: 196,
     ),
   ];
 
@@ -55,7 +66,7 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
     }
   }
 
-  /// Skip and Finish: onboarding never shows again, and Sign In replaces it
+  /// Skip and Get started: onboarding never shows again, and Sign In replaces it
   /// so there is nothing to swipe back to.
   void _finish() {
     if (_leaving) return;
@@ -75,94 +86,102 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
   @override
   Widget build(BuildContext context) {
     final isLast = _currentPage == _pages.length - 1;
-    return CupertinoPageScaffold(
-      backgroundColor: AppColors.white,
-      child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(30.w, 40.h, 30.w, 30.h),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: PageView.builder(
-                  controller: _pageController,
-                  itemCount: _pages.length,
-                  onPageChanged:
-                      (index) => setState(() => _currentPage = index),
-                  itemBuilder:
-                      (context, index) => _OnboardingPageView(_pages[index]),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AuroraPage.overlayStyle,
+      child: CupertinoPageScaffold(
+        backgroundColor: AppColors.snow,
+        child: Stack(
+          children: [
+            Column(
+              children: [
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: _pages.length,
+                    onPageChanged:
+                        (index) => setState(() => _currentPage = index),
+                    itemBuilder:
+                        (context, index) => _OnboardingPageView(_pages[index]),
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(32.w, 24.h, 32.w, 16.h),
+                    child: Column(
+                      children: [
+                        _PageDots(count: _pages.length, current: _currentPage),
+                        SizedBox(height: 24.h),
+                        AuroraButton(
+                          key: const ValueKey('onboarding-next'),
+                          label: isLast ? 'Get started' : 'Next',
+                          onPressed: _nextPage,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            // The last page's button does the same, so Skip leaves there.
+            if (!isLast)
+              Positioned(
+                top: MediaQuery.paddingOf(context).top + 10.h,
+                right: 12.w,
+                child: CupertinoButton(
+                  padding: EdgeInsets.symmetric(horizontal: 12.w),
+                  minimumSize: const Size.square(
+                    kMinInteractiveDimensionCupertino,
+                  ),
+                  onPressed: _finish,
+                  child: Text(
+                    'Skip',
+                    style: TextStyle(
+                      color: AppColors.white,
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
-              SizedBox(height: 24.h),
-              Row(
-                children: List.generate(_pages.length, (index) {
-                  final active = _currentPage == index;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: EdgeInsets.symmetric(horizontal: 4.w),
-                    width: active ? 12.r : 8.r,
-                    height: active ? 12.r : 8.r,
-                    decoration: BoxDecoration(
-                      color: active ? AppColors.purple : AppColors.lightPurple,
-                      shape: BoxShape.circle,
-                    ),
-                  );
-                }),
-              ),
-              SizedBox(height: 32.h),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.centerLeft,
-                    onPressed: _finish,
-                    child: Text(
-                      'Skip',
-                      style: TextStyle(
-                        color: AppColors.linkPurple,
-                        fontSize: 16.sp,
-                      ),
-                    ),
-                  ),
-                  Semantics(
-                    button: true,
-                    label: isLast ? 'Get started' : 'Next',
-                    child: GestureDetector(
-                      key: const ValueKey('onboarding-next'),
-                      onTap: _nextPage,
-                      child: Container(
-                        width: 60.r,
-                        height: 60.r,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: AppColors.blue,
-                          shape: BoxShape.circle,
-                        ),
-                        child: SvgPicture.asset(
-                          AppAssets.arrowRight,
-                          width: 24.r,
-                          height: 24.r,
-                          colorFilter: const ColorFilter.mode(
-                            AppColors.offWhite,
-                            BlendMode.srcIn,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// The illustration takes whatever height is left after the caption, capped
-/// at the design size, so small phones never overflow.
+/// Where the user is in the pages: a longer dot for the current one.
+class _PageDots extends StatelessWidget {
+  final int count;
+  final int current;
+
+  const _PageDots({required this.count, required this.current});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            margin: EdgeInsets.symmetric(horizontal: 4.r),
+            width: i == current ? 24.r : 8.r,
+            height: 8.r,
+            decoration: BoxDecoration(
+              color: i == current ? AppColors.indigo : AppColors.barIdle,
+              borderRadius: BorderRadius.circular(100),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The night sky takes whatever height is left above the text. When very
+/// large text leaves too little of it, the page scrolls instead of
+/// overflowing.
 class _OnboardingPageView extends StatelessWidget {
   final OnboardingPage page;
 
@@ -170,24 +189,65 @@ class _OnboardingPageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 333.w, maxHeight: 420.h),
-              child: Image.asset(page.image, fit: BoxFit.contain),
-            ),
-          ),
-        ),
-        SizedBox(height: 16.h),
-        Text(
-          page.title,
-          style: TextStyle(
-            color: AppColors.black,
-            fontSize: 22.sp,
-            fontWeight: FontWeight.w800,
+    final foxWidth = page.foxWidth.r;
+    return CustomScrollView(
+      primary: false,
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Column(
+            children: [
+              Expanded(
+                child: AuroraSky(
+                  fox: true,
+                  foxWidth: foxWidth,
+                  foxX: page.foxX,
+                  // Room for the fox under the status bar and Skip.
+                  child: SizedBox(
+                    height:
+                        MediaQuery.paddingOf(context).top +
+                        kMinInteractiveDimensionCupertino +
+                        foxWidth,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(32.w, 16.h, 32.w, 0),
+                child: Column(
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        page.title,
+                        textAlign: TextAlign.center,
+                        // Already large; growing it further would push the
+                        // body off a small phone.
+                        textScaler: MediaQuery.textScalerOf(
+                          context,
+                        ).clamp(maxScaleFactor: 1.3),
+                        style: TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 29.sp,
+                          height: 1.2,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8,
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 10.h),
+                    Text(
+                      page.body,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 15.sp,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],

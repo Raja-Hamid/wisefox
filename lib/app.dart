@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/session_bloc.dart';
 import 'package:wisefox/features/authorization/presentation/screens/sign_in_screen.dart';
@@ -24,14 +25,15 @@ import 'package:wisefox/features/onboarding/presentation/screens/splash_screen.d
 class WiseFoxApp extends StatefulWidget {
   static const _fontFamily = 'Plus Jakarta Sans';
 
-  /// The app's only theme setting is the font. The body text style has no
+  /// The brand colour (instead of system blue) and the font. The body text style has no
   /// colour, so widgets that style text from the theme (such as
   /// CupertinoListSection headers) need an explicit one.
   ///
-  /// Buttons and navigation bar titles don't inherit the body text
+  /// Buttons, tab labels and navigation bar titles don't inherit the body text
   /// style, so they need the font set as well. Their styles keep
   /// Cupertino's sizes and weights; a button supplies its own colour.
   static const theme = CupertinoThemeData(
+    primaryColor: AppColors.indigo,
     textTheme: CupertinoTextThemeData(
       textStyle: TextStyle(fontFamily: _fontFamily),
       actionTextStyle: TextStyle(
@@ -45,6 +47,24 @@ class WiseFoxApp extends StatefulWidget {
         inherit: false,
         fontFamily: _fontFamily,
         fontSize: 15,
+        textBaseline: TextBaseline.alphabetic,
+        decoration: TextDecoration.none,
+      ),
+      tabLabelTextStyle: TextStyle(
+        inherit: false,
+        fontFamily: _fontFamily,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.1,
+        color: CupertinoColors.inactiveGray,
+        textBaseline: TextBaseline.alphabetic,
+        decoration: TextDecoration.none,
+      ),
+      dateTimePickerTextStyle: TextStyle(
+        inherit: false,
+        fontFamily: _fontFamily,
+        fontSize: 20,
+        color: AppColors.ink,
         textBaseline: TextBaseline.alphabetic,
         decoration: TextDecoration.none,
       ),

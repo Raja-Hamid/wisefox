@@ -6,6 +6,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wisefox/core/common/widgets/glass.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
@@ -16,6 +17,7 @@ import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dar
 import 'package:wisefox/features/dashboard/domain/services/finance_aggregator.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/statistics_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/statistics_period_scope.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/stats_card.dart';
 
 import '../../../../helpers/pump_app.dart';
 
@@ -72,6 +74,15 @@ DashboardState ready({
   loadError: loadError,
 );
 
+/// The label of the ChangeText found by [change].
+String spokenChange(WidgetTester tester, Finder change) =>
+    tester
+        .widget<Semantics>(
+          find.descendant(of: change, matching: find.byType(Semantics)).first,
+        )
+        .properties
+        .label!;
+
 void main() {
   late MockDashboardBloc bloc;
 
@@ -121,7 +132,7 @@ void main() {
 
   bool nextEnabled(WidgetTester tester) =>
       tester
-          .widget<CupertinoButton>(find.byKey(const ValueKey('stats-next')))
+          .widget<SkyIconButton>(find.byKey(const ValueKey('stats-next')))
           .onPressed !=
       null;
 
@@ -147,23 +158,27 @@ void main() {
           )
           .data!;
 
+  /// What a screen reader gets for the change keyed [key].
+  String spoken(WidgetTester tester, String key) =>
+      spokenChange(tester, find.byKey(ValueKey(key)));
+
   testWidgets('starts on this month, with next disabled', (tester) async {
     await pump(tester, ready());
     expect(label(tester), 'October 2026');
     expect(nextEnabled(tester), isFalse);
     // Monday-based weeks clipped to October: 1-4, 5-11, 12-18, 19-25, 26-31.
     expect(bars(tester), [0, 600, 400, 0, 0]);
-    expect(textOf(tester, 'stats-income'), 'Rs. 6,750');
-    expect(textOf(tester, 'stats-spending'), 'Rs. 1,000');
-    expect(textOf(tester, 'stats-net'), '+Rs. 5,750');
+    expect(textOf(tester, 'stats-income'), '6,750');
+    expect(textOf(tester, 'stats-spending'), '1,000');
+    expect(textOf(tester, 'stats-net'), '+5,750');
   });
 
-  testWidgets('sections come in order: Overview, Spending chart, By category, '
-      'Income sources, Rates', (tester) async {
+  testWidgets('sections come in order: the figures, Spending by week, By '
+      'category, Income sources, Rates', (tester) async {
     await pump(tester, ready());
     final titles = [
-      'Overview',
-      'Spending chart',
+      'Net',
+      'Spending by week',
       'By category',
       'Income sources',
       'Rates',
@@ -178,6 +193,8 @@ void main() {
       ys.add(tester.getTopLeft(find.text(t)).dy + scrollable.position.pixels);
     }
     expect(ys, orderedEquals([...ys]..sort()));
+    // Strictly: each section is below the one before.
+    expect(ys.toSet(), hasLength(titles.length));
   });
 
   testWidgets('the stepper moves back and forth and changes the data', (
@@ -188,12 +205,12 @@ void main() {
     expect(label(tester), 'September 2026');
     expect(nextEnabled(tester), isTrue);
     expect(bars(tester).reduce((a, b) => a + b), 500);
-    expect(textOf(tester, 'stats-spending'), 'Rs. 500');
+    expect(textOf(tester, 'stats-spending'), '500');
 
     await tapKey(tester, 'stats-next');
     expect(label(tester), 'October 2026');
     expect(nextEnabled(tester), isFalse);
-    expect(textOf(tester, 'stats-spending'), 'Rs. 1,000');
+    expect(textOf(tester, 'stats-spending'), '1,000');
   });
 
   testWidgets('the period picker switches to week and year buckets', (
@@ -203,7 +220,9 @@ void main() {
     await tapKey(tester, 'stats-period-week');
     expect(label(tester), '12 - 18 Oct 2026');
     expect(bars(tester), [300, 0, 0, 0, 0, 0, 100]);
-    expect(textOf(tester, 'stats-spending'), 'Rs. 400');
+    expect(textOf(tester, 'stats-spending'), '400');
+    expect(find.text('Spending by day'), findsOneWidget);
+    expect(textOf(tester, 'chart-label-0'), 'Mon');
 
     await tapKey(tester, 'stats-period-year');
     expect(label(tester), '2026');
@@ -212,6 +231,15 @@ void main() {
     expect(year[8], 500); // September
     expect(year[9], 1000); // October
     expect(nextEnabled(tester), isFalse);
+    expect(find.text('Spending by month'), findsOneWidget);
+  });
+
+  testWidgets('a month\'s bars are labelled with their days', (tester) async {
+    await pump(tester, ready());
+    expect(
+      [for (var i = 0; i < 5; i++) textOf(tester, 'chart-label-$i')],
+      ['1-4', '5-11', '12-18', '19-25', '26-31'],
+    );
   });
 
   testWidgets('the segmented control is the only period picker', (
@@ -227,7 +255,7 @@ void main() {
     await pump(tester, ready());
     bool prevEnabled() =>
         tester
-            .widget<CupertinoButton>(find.byKey(const ValueKey('stats-prev')))
+            .widget<SkyIconButton>(find.byKey(const ValueKey('stats-prev')))
             .onPressed !=
         null;
     expect(prevEnabled(), isTrue);
@@ -245,7 +273,8 @@ void main() {
     await tapKey(tester, 'stats-prev');
     await tapKey(tester, 'stats-period-week');
     expect(label(tester), '31 Aug - 6 Sep 2026');
-    expect(find.text('Back to this week'), findsOneWidget);
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.bySemanticsLabel('Back to this week'), findsOneWidget);
     await tapKey(tester, 'stats-current');
     expect(label(tester), '12 - 18 Oct 2026');
     expect(find.byKey(const ValueKey('stats-current')), findsNothing);
@@ -351,7 +380,7 @@ void main() {
     expect(textOf(tester, 'category-percent-food'), '60%');
     expect(textOf(tester, 'category-percent-shopping'), '30%');
     expect(textOf(tester, 'category-percent-transportation'), '10%');
-    expect(textOf(tester, 'breakdown-total'), 'Rs. 1,000');
+    expect(textOf(tester, 'breakdown-total'), '1,000');
   });
 
   testWidgets('income sources show the top 3 and "+1 more"', (tester) async {
@@ -365,7 +394,7 @@ void main() {
       find.byKey(const ValueKey('income-source-pocketMoney')),
       findsNothing,
     );
-    expect(textOf(tester, 'incomes-more'), '+1 more · Rs. 250 (3.7%)');
+    expect(textOf(tester, 'incomes-more'), '+1 more, Rs. 250 (3.7%)');
     // 5000 of 6750 = 74.1 %.
     expect(textOf(tester, 'income-source-percent-salary'), '74.1%');
   });
@@ -390,15 +419,16 @@ void main() {
                   .first,
             )
             .data!;
+    // The days compared with are written once, and spoken with each change.
+    expect(textOf(tester, 'stats-compared'), 'vs 1 - 18 Sep 2026');
+    expect(textOf(tester, 'stats-spending-change'), '100%');
     expect(
-      textOf(tester, 'stats-spending-change'),
-      '▲ +100% vs 1 - 18 Sep 2026',
+      spoken(tester, 'stats-spending-change'),
+      'Up 100% vs 1 - 18 Sep 2026',
     );
     // Net as an amount: 5,750 against 3,500.
-    expect(
-      textOf(tester, 'stats-net-change'),
-      '▲ +Rs. 2,250 vs 1 - 18 Sep 2026',
-    );
+    expect(textOf(tester, 'stats-net-change'), '2,250');
+    expect(spoken(tester, 'stats-net-change'), 'Up 2,250 vs 1 - 18 Sep 2026');
     await reveal(tester, find.byKey(const ValueKey('stats-rate-savings')));
 
     expect(text(inCard('stats-rate-largest', 'rate-value')), 'Rs. 600');
@@ -407,19 +437,19 @@ void main() {
       '1 - 18 Sep 2026: Rs. 500',
     );
     expect(
-      text(inCard('stats-rate-largest', 'rate-change')),
-      '▲ +20% vs 1 - 18 Sep 2026',
+      spokenChange(tester, inCard('stats-rate-largest', 'rate-change')),
+      'Up 20% vs 1 - 18 Sep 2026',
     );
     expect(text(inCard('stats-rate-smallest', 'rate-value')), 'Rs. 100');
     expect(
-      text(inCard('stats-rate-smallest', 'rate-change')),
-      '▼ -80% vs 1 - 18 Sep 2026',
+      spokenChange(tester, inCard('stats-rate-smallest', 'rate-change')),
+      'Down 80% vs 1 - 18 Sep 2026',
     );
     // 5750 / 6750 = 85.2 %, against 3500 / 4000 = 87.5 %.
     expect(text(inCard('stats-rate-savings', 'rate-value')), '85.2%');
     expect(
-      text(inCard('stats-rate-savings', 'rate-change')),
-      '▼ -2.3 pts vs 1 - 18 Sep 2026',
+      spokenChange(tester, inCard('stats-rate-savings', 'rate-change')),
+      'Down 2.3 pts vs 1 - 18 Sep 2026',
     );
   });
 
@@ -436,9 +466,10 @@ void main() {
       ),
     );
     await tapKey(tester, 'stats-prev');
+    expect(textOf(tester, 'stats-compared'), 'vs previous month');
     expect(
-      textOf(tester, 'stats-spending-change'),
-      '▲ +100% vs previous month',
+      spoken(tester, 'stats-spending-change'),
+      'Up 100% vs previous month',
     );
   });
 
@@ -474,12 +505,10 @@ void main() {
   testWidgets('a month with nothing before it says so', (tester) async {
     await pump(tester, ready());
     await tapKey(tester, 'stats-prev');
+    // Once, not under each figure.
+    expect(find.byType(ChangeText), findsNothing);
     expect(
-      textOf(tester, 'stats-spending-change'),
-      'No spending in the previous month to compare with',
-    );
-    expect(
-      textOf(tester, 'stats-net-change'),
+      textOf(tester, 'stats-compared'),
       'Nothing in the previous month to compare with',
     );
     await reveal(tester, find.byKey(const ValueKey('stats-rate-largest')));
@@ -489,6 +518,23 @@ void main() {
         matching: find.text('No expenses in the previous month'),
       ),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('a figure with nothing before it says so on its own', (
+    tester,
+  ) async {
+    // September has income but no spending.
+    await pump(tester, ready(spendings0: spendings.take(3).toList()));
+    expect(textOf(tester, 'stats-compared'), 'vs 1 - 18 Sep 2026');
+    expect(textOf(tester, 'stats-spending-change'), '–');
+    expect(
+      spoken(tester, 'stats-spending-change'),
+      'No spending for 1 - 18 Sep 2026 to compare with',
+    );
+    expect(
+      spoken(tester, 'stats-income-change'),
+      'Up 68.8% vs 1 - 18 Sep 2026',
     );
   });
 
@@ -530,7 +576,7 @@ void main() {
       ready(status: DashboardStatus.failure, loadError: 'Offline'),
     );
     expect(find.byType(ErrorRetry), findsOneWidget);
-    expect(textOf(tester, 'stats-income'), 'Rs. 6,750');
+    expect(textOf(tester, 'stats-income'), '6,750');
   });
 
   testWidgets('pull-to-refresh sends DashboardRefreshed', (tester) async {
@@ -547,7 +593,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.drag(find.text('Statistics'), const Offset(0, 400));
+    await tester.dragFrom(
+      tester.getCenter(find.text('Statistics')),
+      const Offset(0, 400),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     verify(() => bloc.add(const DashboardRefreshed())).called(1);
@@ -555,6 +604,26 @@ void main() {
     controller.add(initial.copyWith(status: DashboardStatus.loading));
     controller.add(initial);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('nothing overflows on a small phone with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360 * 3, 640 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    when(() => bloc.state).thenReturn(ready());
+    await tester.pumpApp(
+      StatisticsScreen(clock: () => today),
+      blocs: [BlocProvider<DashboardBloc>.value(value: bloc)],
+    );
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'stats-prev');
+    expect(find.byKey(const ValueKey('stats-current')), findsOneWidget);
+    await reveal(tester, find.byKey(const ValueKey('stats-rate-savings')));
     expect(tester.takeException(), isNull);
   });
 
@@ -582,7 +651,7 @@ void main() {
         ],
       ),
     );
-    expect(textOf(tester, 'stats-income'), 'SAR 987,654,321,098.55');
+    expect(textOf(tester, 'stats-income'), '987,654,321,098.55');
     expect(tester.takeException(), isNull);
   });
 }
