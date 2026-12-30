@@ -22,12 +22,41 @@ import 'package:wisefox/features/onboarding/presentation/screens/splash_screen.d
 /// - `recovering`: nothing; the user stays on the reset screen. Going from
 ///   `recovering` to `unauthenticated` (reset abandoned) also stays put.
 class WiseFoxApp extends StatefulWidget {
-  /// The app's only theme setting is the font. Its text style has no
+  static const _fontFamily = 'Plus Jakarta Sans';
+
+  /// The app's only theme setting is the font. The body text style has no
   /// colour, so widgets that style text from the theme (such as
   /// CupertinoListSection headers) need an explicit one.
+  ///
+  /// Buttons and navigation bar titles don't inherit the body text
+  /// style, so they need the font set as well. Their styles keep
+  /// Cupertino's sizes and weights; a button supplies its own colour.
   static const theme = CupertinoThemeData(
     textTheme: CupertinoTextThemeData(
-      textStyle: TextStyle(fontFamily: 'Plus Jakarta Sans'),
+      textStyle: TextStyle(fontFamily: _fontFamily),
+      actionTextStyle: TextStyle(
+        inherit: false,
+        fontFamily: _fontFamily,
+        fontSize: 17,
+        textBaseline: TextBaseline.alphabetic,
+        decoration: TextDecoration.none,
+      ),
+      actionSmallTextStyle: TextStyle(
+        inherit: false,
+        fontFamily: _fontFamily,
+        fontSize: 15,
+        textBaseline: TextBaseline.alphabetic,
+        decoration: TextDecoration.none,
+      ),
+      navTitleTextStyle: TextStyle(
+        inherit: false,
+        fontFamily: _fontFamily,
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        color: CupertinoColors.label,
+        textBaseline: TextBaseline.alphabetic,
+        decoration: TextDecoration.none,
+      ),
     ),
   );
 

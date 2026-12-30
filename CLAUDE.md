@@ -113,7 +113,7 @@ supabase db lint
 
 ## UI conventions
 
-- Cupertino widgets from `package:cupertino_ui/cupertino_ui.dart`; `package:flutter/cupertino.dart` and `material.dart` are deprecated and fail `flutter analyze`. Import `package:material_ui/material_ui.dart` only for things like `Colors` or `LinearProgressIndicator`. The theme sets only the font, so give every `CupertinoButton` a brand colour (it falls back to system blue).
+- Cupertino widgets from `package:cupertino_ui/cupertino_ui.dart`; `package:flutter/cupertino.dart` and `material.dart` are deprecated and fail `flutter analyze`. Import `package:material_ui/material_ui.dart` only for things like `Colors` or `LinearProgressIndicator`. The theme (`lib/app.dart`) sets only the font, separately for body, button and navigation bar text, so give every `CupertinoButton` a brand colour (it falls back to system blue).
 - Size with flutter_screenutil against 393x873: `.w`/`.h` for sizes, `.r` for radius, padding and squares, `.sp` for fonts. Wrap amounts in `FittedBox(fit: BoxFit.scaleDown)` or ellipsize them.
 - Colours go in `AppColors`, with no `Color(0x...)` elsewhere in `lib/`. Use `linkPurple`, not `purple`, for text links on light backgrounds.
 - Bundled font weights are 400 to 800. Use w800 for the heaviest headings, never `FontWeight.bold`.
