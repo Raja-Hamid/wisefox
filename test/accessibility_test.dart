@@ -10,7 +10,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/core/common/widgets/toast.dart';
-import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/session_bloc.dart';
 import 'package:wisefox/features/authorization/presentation/screens/reset_password_screen.dart';
@@ -69,18 +68,12 @@ class _MockFetchContributions extends Mock
 /// guideline is not asserted: Cupertino list tiles, the back chevron and
 /// the "See all" links are 44 px by design.
 ///
-/// Contrast is checked on the screens with solid backgrounds (onboarding is
-/// plain white). The gradient screens (splash, auth, profile) use the
-/// white-on-gradient brand look, which the pixel sampler can't judge fairly
-/// (a text box spans several gradient stops), so they only get the
-/// tap-target checks. Two intended exceptions are also left out on the
-/// checked screens:
-/// - Home's balance card and the Savings header are the same gradient look
-///   ("This month", Income, Spendings and their amounts over a translucent
-///   pill; the "Savings" title).
-/// - The primary buttons are white bold text on the solid brand purple
-///   (3.1:1) or green (3.3:1) fill: "Save", "Add money" and "Withdraw".
-///   They meet the 3:1 large-text level, not 4.5:1, and keep the brand look.
+/// Contrast is checked everywhere except for two texts the sampler misreads:
+/// - The amount inside a goal's arc: it takes a colour of the arc's glow for
+///   the background, while the sky right behind the digits gives at least
+///   4.7:1.
+/// - The count under the Transactions total: at 12 px it takes the letters'
+///   smoothed edges for the background, while the sky gives at least 7:1.
 void main() {
   // The design size, and a small phone (720x1280 at 320 dpi), where the
   // ScreenUtil-scaled sizes shrink by a quarter.
@@ -208,8 +201,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Labels of the primary buttons, see the exceptions above.
-  const primaryButtons = {'Save', 'Add money', 'Withdraw'};
+  /// The saved amount in the goal's arc, see above.
+  const amountInArc = {'60,000'};
+
+  /// The count under the Transactions total, see above. How many of the
+  /// incomes fall in this month depends on today's date.
+  const transactionsCount = {
+    '1 income',
+    '2 incomes',
+    '3 incomes',
+    '4 incomes',
+    '5 incomes',
+  };
 
   /// Checks the tap-target and label guidelines, and text contrast when
   /// [contrast] is set, ignoring contrast failures of nodes labelled with
@@ -252,13 +255,12 @@ void main() {
       'Onboarding',
       OnboardingScreens(store: InMemoryOnboardingStore()),
     );
-    screenTest('Sign in', const SignInScreen(), contrast: false);
-    screenTest('Sign up', const SignUpScreen(), contrast: false);
-    screenTest('Reset password', const ResetPasswordScreen(), contrast: false);
+    screenTest('Sign in', const SignInScreen());
+    screenTest('Sign up', const SignUpScreen());
+    screenTest('Reset password', const ResetPasswordScreen());
     screenTest(
       'Verify reset code',
       const VerifyResetCodeScreen(email: 'demo@wisefox.test'),
-      contrast: false,
     );
   });
 
@@ -271,19 +273,7 @@ void main() {
         final controller = CupertinoTabController(initialIndex: tab.index);
         addTearDown(controller.dispose);
         await pump(tester, BottomNavBar(controller: controller));
-        await expectGuidelines(
-          tester,
-          contrastExceptions: {
-            // Home's balance card, see the exceptions above.
-            'This month',
-            'Income',
-            'Spendings',
-            formatMoney(dashboardReady.monthIncome, signed: true),
-            formatMoney(-dashboardReady.monthSpending),
-            // The Savings header is the same gradient card.
-            'Savings',
-          },
-        );
+        await expectGuidelines(tester, contrastExceptions: transactionsCount);
         semantics.dispose();
       }, variant: screenSizes);
     }
@@ -304,7 +294,7 @@ void main() {
         addTearDown(controller.dispose);
         await pump(tester, BottomNavBar(controller: controller));
         expect(find.byType(ErrorRetry), findsOneWidget);
-        await expectGuidelines(tester, contrast: false);
+        await expectGuidelines(tester);
         semantics.dispose();
       }, variant: screenSizes);
     }
@@ -332,21 +322,17 @@ void main() {
           child: const SavingDetailScreen(savingId: 'g-1'),
         ),
       );
-      await expectGuidelines(tester, contrastExceptions: primaryButtons);
+      await expectGuidelines(tester, contrastExceptions: amountInArc);
       semantics.dispose();
     }, variant: screenSizes);
   });
 
   group('profile', () {
-    screenTest('Profile', const ProfileScreen(), contrast: false);
-    screenTest('Edit profile', const EditProfileScreen(), contrast: false);
-    screenTest('Settings', const SettingsScreen(), contrast: false);
-    screenTest(
-      'Change password',
-      const ChangePasswordScreen(),
-      contrast: false,
-    );
-    screenTest('Delete account', const DeleteAccountScreen(), contrast: false);
+    screenTest('Profile', const ProfileScreen());
+    screenTest('Edit profile', const EditProfileScreen());
+    screenTest('Settings', const SettingsScreen());
+    screenTest('Change password', const ChangePasswordScreen());
+    screenTest('Delete account', const DeleteAccountScreen());
   });
 
   group('form sheets', () {
@@ -361,7 +347,7 @@ void main() {
             child: CupertinoPopupSurface(isSurfacePainted: true, child: sheet),
           ),
         );
-        await expectGuidelines(tester, contrastExceptions: primaryButtons);
+        await expectGuidelines(tester);
         semantics.dispose();
       }, variant: screenSizes);
     }

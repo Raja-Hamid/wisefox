@@ -30,39 +30,31 @@ class ErrorRetry extends StatelessWidget {
             Icon(
               CupertinoIcons.exclamationmark_circle,
               size: 40.r,
-              color: CupertinoColors.systemRed,
+              color: AppColors.danger,
             ),
             SizedBox(height: 10.h),
             Text(
               message,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: color ?? AppColors.black,
+                color: color ?? AppColors.ink,
                 fontSize: 14.sp,
                 fontWeight: FontWeight.w500,
               ),
             ),
             SizedBox(height: 12.h),
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20.r),
-                gradient: const LinearGradient(
-                  colors: AppColors.roundedButtonGradient,
-                ),
-              ),
-              child: CupertinoButton(
-                padding: EdgeInsets.symmetric(horizontal: 28.w, vertical: 8.h),
-                minimumSize: const Size.square(
-                  kMinInteractiveDimensionCupertino,
-                ),
-                onPressed: onRetry,
-                child: Text(
-                  retryLabel,
-                  style: TextStyle(
-                    color: AppColors.white,
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
+            CupertinoButton(
+              padding: EdgeInsets.symmetric(horizontal: 28.w, vertical: 8.h),
+              minimumSize: const Size.square(kMinInteractiveDimensionCupertino),
+              borderRadius: BorderRadius.circular(100),
+              color: AppColors.lilac,
+              onPressed: onRetry,
+              child: Text(
+                retryLabel,
+                style: TextStyle(
+                  color: AppColors.night,
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),

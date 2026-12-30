@@ -4,15 +4,13 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:wisefox/core/utilities/app_assets.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/core/utilities/validators.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/session_bloc.dart';
-import 'package:wisefox/core/common/widgets/back_chevron_button.dart';
-import 'package:wisefox/core/common/widgets/background_gradient.dart';
-import 'package:wisefox/core/common/widgets/rounded_gradient_button.dart';
+import 'package:wisefox/features/authorization/presentation/widgets/auth_page.dart';
 import 'package:wisefox/features/authorization/presentation/widgets/rounded_text_field.dart';
 
 /// Step 2 of a password reset: the 6-digit code from the email plus the new
@@ -141,8 +139,8 @@ class _VerifyResetCodeScreenState extends State<VerifyResetCodeScreen> {
       DialogHelpers.showLoading(
         context,
         state.pending == AuthOperation.resetPassword
-            ? 'Resetting Password'
-            : 'Sending Code',
+            ? 'Resetting password'
+            : 'Sending code',
       );
       return;
     }
@@ -185,128 +183,81 @@ class _VerifyResetCodeScreenState extends State<VerifyResetCodeScreen> {
     return BlocListener<AuthBloc, AuthState>(
       listenWhen: _listenWhen,
       listener: _onAuthState,
-      child: CupertinoPageScaffold(
-        child: BackgroundGradient(
-          child: SafeArea(
-            child: Stack(
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(30.w, 40.h, 30.w, 20.h),
-                  child: Column(
-                    children: [
-                      Text(
-                        'Enter Code',
-                        style: TextStyle(
-                          color: AppColors.offWhite,
-                          fontSize: 30.sp,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      SizedBox(height: 20.h),
-                      Text(
-                        'Enter the 6-digit code we sent to\n${widget.email} and choose a new password.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: AppColors.offWhite,
-                          fontSize: 16.sp,
-                        ),
-                      ),
-                      SizedBox(height: 25.h),
-                      Expanded(
-                        child: Form(
-                          key: _formKey,
-                          child: AutofillGroup(
-                            child: ListView(
-                              children: [
-                                RoundedTextField(
-                                  key: const ValueKey('reset-code-field'),
-                                  hintText: 'Code',
-                                  prefixIcon: CupertinoIcons.number,
-                                  controller: _codeController,
-                                  keyboardType: TextInputType.number,
-                                  textInputAction: TextInputAction.next,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    LengthLimitingTextInputFormatter(
-                                      VerifyResetCodeScreen.codeLength,
-                                    ),
-                                  ],
-                                  autofillHints: const [
-                                    AutofillHints.oneTimeCode,
-                                  ],
-                                  validator: VerifyResetCodeScreen.validateCode,
-                                ),
-                                SizedBox(height: 20.h),
-                                RoundedTextField(
-                                  hintText: 'New Password',
-                                  icon: AppAssets.lock,
-                                  controller: _passwordController,
-                                  obscureText: true,
-                                  textInputAction: TextInputAction.next,
-                                  autofillHints: const [
-                                    AutofillHints.newPassword,
-                                  ],
-                                  validator: Validators.validatePassword,
-                                ),
-                                SizedBox(height: 20.h),
-                                RoundedTextField(
-                                  hintText: 'Confirm Password',
-                                  icon: AppAssets.lock,
-                                  controller: _confirmPasswordController,
-                                  obscureText: true,
-                                  textInputAction: TextInputAction.done,
-                                  autofillHints: const [
-                                    AutofillHints.newPassword,
-                                  ],
-                                  onSubmitted: (_) => _submit(),
-                                  validator:
-                                      (value) =>
-                                          Validators.validateConfirmPassword(
-                                            value,
-                                            _passwordController.text,
-                                          ),
-                                ),
-                                SizedBox(height: 25.h),
-                                RoundedGradientButton(
-                                  title: 'Reset Password',
-                                  onPressed: _submit,
-                                ),
-                                SizedBox(height: 10.h),
-                                Center(
-                                  child: CupertinoButton(
-                                    key: const ValueKey('resend-code'),
-                                    onPressed: canResend ? _resend : null,
-                                    child: Text(
-                                      _resendLabel,
-                                      style: TextStyle(
-                                        color:
-                                            canResend
-                                                ? AppColors.lightGreen
-                                                : AppColors.offWhite.withValues(
-                                                  alpha: 0.6,
-                                                ),
-                                        fontSize: 14.sp,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+      child: Form(
+        key: _formKey,
+        child: AutofillGroup(
+          // Back is the same as the system back gesture: leaving abandons
+          // the reset (see dispose).
+          child: AuthPage(
+            title: 'Enter your code',
+            subtitle:
+                'We sent 6 digits to ${widget.email}.\n'
+                'Type them here and choose a new password.',
+            compact: true,
+            children: [
+              RoundedTextField(
+                key: const ValueKey('reset-code-field'),
+                hintText: 'Code',
+                prefixIcon: CupertinoIcons.number,
+                controller: _codeController,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.next,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(
+                    VerifyResetCodeScreen.codeLength,
+                  ),
+                ],
+                autofillHints: const [AutofillHints.oneTimeCode],
+                validator: VerifyResetCodeScreen.validateCode,
+              ),
+              SizedBox(height: 14.h),
+              RoundedTextField(
+                hintText: 'New password',
+                prefixIcon: CupertinoIcons.lock,
+                controller: _passwordController,
+                obscureText: true,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.newPassword],
+                validator: Validators.validatePassword,
+              ),
+              SizedBox(height: 14.h),
+              RoundedTextField(
+                hintText: 'Confirm password',
+                prefixIcon: CupertinoIcons.lock,
+                controller: _confirmPasswordController,
+                obscureText: true,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.newPassword],
+                onSubmitted: (_) => _submit(),
+                spaceBelow: 110.h,
+                validator:
+                    (value) => Validators.validateConfirmPassword(
+                      value,
+                      _passwordController.text,
+                    ),
+              ),
+              SizedBox(height: 24.h),
+              AuroraButton(label: 'Reset password', onPressed: _submit),
+              SizedBox(height: 12.h),
+              Center(
+                child: CupertinoButton(
+                  key: const ValueKey('resend-code'),
+                  minimumSize: const Size.square(
+                    kMinInteractiveDimensionCupertino,
+                  ),
+                  onPressed: canResend ? _resend : null,
+                  child: Text(
+                    _resendLabel,
+                    style: TextStyle(
+                      color: canResend ? AppColors.link : AppColors.muted,
+                      fontSize: 14.sp,
+                      fontWeight: canResend ? FontWeight.w700 : FontWeight.w400,
+                    ),
                   ),
                 ),
-                // Same as the system back gesture: leaving abandons the
-                // reset (see dispose).
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  child: BackChevronButton(padding: EdgeInsets.all(10.r)),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

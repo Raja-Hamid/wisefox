@@ -1,16 +1,13 @@
-import 'package:flutter/gestures.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
 import 'package:wisefox/core/config/features.dart';
-import 'package:wisefox/core/utilities/app_assets.dart';
-import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/core/utilities/validators.dart';
 import 'package:wisefox/features/authorization/domain/entities/auth_entity.dart';
 import 'package:wisefox/features/authorization/presentation/bloc/auth_bloc.dart';
-import 'package:wisefox/core/common/widgets/background_gradient.dart';
-import 'package:wisefox/core/common/widgets/rounded_gradient_button.dart';
+import 'package:wisefox/features/authorization/presentation/widgets/auth_page.dart';
 import 'package:wisefox/features/authorization/presentation/widgets/rounded_text_field.dart';
 import 'package:wisefox/features/authorization/presentation/widgets/social_row.dart';
 
@@ -40,8 +37,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
       TextEditingController();
-  late final TapGestureRecognizer _signInTap =
-      TapGestureRecognizer()..onTap = () => Navigator.of(context).maybePop();
 
   /// The email of the sign-up in flight, for the "Check your inbox" text.
   String _submittedEmail = '';
@@ -53,7 +48,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
-    _signInTap.dispose();
     super.dispose();
   }
 
@@ -75,7 +69,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   void _onAuthState(BuildContext context, AuthState state) {
     final action = state.action;
     if (state.pending == AuthOperation.signUp) {
-      DialogHelpers.showLoading(context, 'Signing Up');
+      DialogHelpers.showLoading(context, 'Creating your account');
     } else if (action == null) {
       return;
     } else if (action.isFailure) {
@@ -105,132 +99,83 @@ class _SignUpScreenState extends State<SignUpScreen> {
               (AuthState.actionChanged(previous, current) &&
                   current.action!.operation == AuthOperation.signUp),
       listener: _onAuthState,
-      child: CupertinoPageScaffold(
-        child: BackgroundGradient(
-          child: SafeArea(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(30.w, 20.h, 30.w, 20.h),
-              child: Column(
-                children: [
-                  Text(
-                    'Create Account',
-                    style: TextStyle(
-                      color: AppColors.offWhite,
-                      fontSize: 30.sp,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  SizedBox(height: 5.h),
-                  Text(
-                    AppFeatures.socialLogin
-                        ? 'Sign up with your email and password\nor continue with a social account'
-                        : 'Sign up with your email and password',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.offWhite,
-                      fontSize: 16.sp,
-                    ),
-                  ),
-                  SizedBox(height: 20.h),
-                  Expanded(
-                    child: Form(
-                      key: _formKey,
-                      child: AutofillGroup(
-                        child: ListView(
-                          children: [
-                            RoundedTextField(
-                              hintText: 'First Name',
-                              prefixIcon: CupertinoIcons.person,
-                              controller: _firstNameController,
-                              keyboardType: TextInputType.name,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.givenName],
-                              validator: Validators.validateName,
-                            ),
-                            SizedBox(height: 20.h),
-                            RoundedTextField(
-                              hintText: 'Last Name',
-                              prefixIcon: CupertinoIcons.person,
-                              controller: _lastNameController,
-                              keyboardType: TextInputType.name,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.familyName],
-                              validator: Validators.validateName,
-                            ),
-                            SizedBox(height: 20.h),
-                            RoundedTextField(
-                              hintText: 'Email',
-                              icon: AppAssets.email,
-                              controller: _emailController,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.email],
-                              validator: Validators.validateEmail,
-                            ),
-                            SizedBox(height: 20.h),
-                            RoundedTextField(
-                              hintText: 'Password',
-                              icon: AppAssets.lock,
-                              controller: _passwordController,
-                              obscureText: true,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.newPassword],
-                              validator: Validators.validatePassword,
-                            ),
-                            SizedBox(height: 20.h),
-                            RoundedTextField(
-                              hintText: 'Confirm Password',
-                              icon: AppAssets.lock,
-                              controller: _confirmPasswordController,
-                              obscureText: true,
-                              textInputAction: TextInputAction.done,
-                              autofillHints: const [AutofillHints.newPassword],
-                              onSubmitted: (_) => _submit(),
-                              validator:
-                                  (value) => Validators.validateConfirmPassword(
-                                    value,
-                                    _passwordController.text,
-                                  ),
-                            ),
-                            SizedBox(height: 25.h),
-                            RoundedGradientButton(
-                              title: 'Sign Up',
-                              onPressed: _submit,
-                            ),
-                            const SocialRow(label: 'Or sign up with'),
-                            SizedBox(height: 25.h),
-                            Center(
-                              child: RichText(
-                                text: TextSpan(
-                                  style: DefaultTextStyle.of(
-                                    context,
-                                  ).style.copyWith(fontSize: 14.sp),
-                                  children: [
-                                    const TextSpan(
-                                      text: 'Already have an account? ',
-                                      style: TextStyle(
-                                        color: AppColors.offWhite,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: 'Sign In',
-                                      style: const TextStyle(
-                                        color: AppColors.lightGreen,
-                                      ),
-                                      recognizer: _signInTap,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+      child: Form(
+        key: _formKey,
+        child: AutofillGroup(
+          child: AuthPage(
+            title: 'Create your account',
+            subtitle:
+                AppFeatures.socialLogin
+                    ? 'Use your email, or continue with a social account.'
+                    : 'Start tracking your money today.',
+            compact: true,
+            children: [
+              RoundedTextField(
+                hintText: 'First name',
+                prefixIcon: CupertinoIcons.person,
+                controller: _firstNameController,
+                keyboardType: TextInputType.name,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.givenName],
+                validator: Validators.validateName,
               ),
-            ),
+              SizedBox(height: 14.h),
+              RoundedTextField(
+                hintText: 'Last name',
+                prefixIcon: CupertinoIcons.person,
+                controller: _lastNameController,
+                keyboardType: TextInputType.name,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.familyName],
+                validator: Validators.validateName,
+              ),
+              SizedBox(height: 14.h),
+              RoundedTextField(
+                hintText: 'Email',
+                prefixIcon: CupertinoIcons.mail,
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
+                validator: Validators.validateEmail,
+              ),
+              SizedBox(height: 14.h),
+              RoundedTextField(
+                hintText: 'Password',
+                prefixIcon: CupertinoIcons.lock,
+                controller: _passwordController,
+                obscureText: true,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.newPassword],
+                validator: Validators.validatePassword,
+              ),
+              SizedBox(height: 14.h),
+              RoundedTextField(
+                hintText: 'Confirm password',
+                prefixIcon: CupertinoIcons.lock,
+                controller: _confirmPasswordController,
+                obscureText: true,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.newPassword],
+                onSubmitted: (_) => _submit(),
+                spaceBelow: 110.h,
+                validator:
+                    (value) => Validators.validateConfirmPassword(
+                      value,
+                      _passwordController.text,
+                    ),
+              ),
+              SizedBox(height: 24.h),
+              AuroraButton(label: 'Create account', onPressed: _submit),
+              const SocialRow(label: 'Or sign up with'),
+              SizedBox(height: 12.h),
+              AuthSwitchLink(
+                key: const ValueKey('sign-in-link'),
+                question: 'Already have an account?',
+                action: 'Sign in',
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ],
           ),
         ),
       ),

@@ -1,5 +1,4 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 /// Builds [builder] with whether the on-screen keyboard is open, and again
 /// whenever that changes.
@@ -50,12 +49,3 @@ class _KeyboardAwareState extends State<KeyboardAware>
   @override
   Widget build(BuildContext context) => widget.builder(context, _open);
 }
-
-/// Where a gradient screen's form card starts while the keyboard is open:
-/// just under the title row (the status bar, the row's 8.h inset and the
-/// 44 px back button), with a small gap.
-double compactFormTop(BuildContext context) =>
-    MediaQuery.paddingOf(context).top +
-    8.h +
-    kMinInteractiveDimensionCupertino +
-    8.h;

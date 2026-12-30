@@ -55,6 +55,13 @@ final spendings = [
     description: 'Netflix',
     date: DateTime(2026, 3, 1),
   ),
+  SpendingEntity(
+    id: 's-5',
+    category: SpendingCategory.other,
+    amount: 30,
+    description: 'Stamps',
+    date: DateTime(2026, 2, 20),
+  ),
 ];
 
 void main() {
@@ -95,13 +102,13 @@ void main() {
     );
   }
 
-  testWidgets('Home lists the 3 most recent spendings with formatted '
+  testWidgets('Home lists the 4 most recent spendings with formatted '
       'amounts and relative times', (tester) async {
     when(() => bloc.state).thenReturn(ready());
     await pump(tester, HomeScreen(clock: () => now));
 
     await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('home-spending-s-3')),
+      find.byKey(const ValueKey('home-spending-s-4')),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -109,12 +116,12 @@ void main() {
     expect(find.byKey(const ValueKey('home-spending-s-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-spending-s-2')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-spending-s-3')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-spending-s-4')), findsNothing);
-    expect(find.text('-Rs. 250'), findsOneWidget);
-    expect(find.text('-Rs. 4,000'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-spending-s-5')), findsNothing);
+    expect(find.text('-250'), findsOneWidget);
+    expect(find.text('-4,000'), findsOneWidget);
     expect(find.text('Coffee'), findsOneWidget);
-    expect(find.text('Food · 5m ago'), findsOneWidget);
-    expect(find.text('Transportation · Yesterday'), findsOneWidget);
+    expect(find.text('Food, 5m ago'), findsOneWidget);
+    expect(find.text('Transportation, Yesterday'), findsOneWidget);
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('home-spending-s-1'))).dy,
       lessThan(
@@ -161,15 +168,16 @@ void main() {
             .data!;
     expect(header(), contains('spendings'));
 
-    // The incomes "See all" brings the Income segment back.
+    // Tapping this month's income brings the Income segment back.
     controller.index = AppTab.home.index;
     await tester.pumpAndSettle();
+    final income = find.byKey(const ValueKey('home-month-income'));
     await tester.scrollUntilVisible(
-      find.text('Your incomes'),
+      income,
       -200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('See all').first);
+    await tester.tap(income);
     await tester.pumpAndSettle();
     expect(controller.index, AppTab.transactions.index);
     expect(header(), contains('incomes'));

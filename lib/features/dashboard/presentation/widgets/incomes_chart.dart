@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wisefox/core/common/widgets/aurora_content.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
@@ -8,7 +9,7 @@ import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dar
 import 'package:wisefox/features/dashboard/presentation/widgets/stats_card.dart';
 
 /// The period's income total and its top [shown] sources, each with a
-/// share bar, plus "+N more · Rs. 20,000 (1.6%)" for the other sources
+/// share bar, plus "+N more, Rs. 20,000 (1.6%)" for the other sources
 /// together, so the rows always account for the whole total.
 class IncomesChart extends StatelessWidget {
   static const int shown = 3;
@@ -17,6 +18,9 @@ class IncomesChart extends StatelessWidget {
   final List<CategoryShare<IncomeType>> shares;
   final String currency;
 
+  /// Shown after the total, e.g. "earned in October 2026".
+  final String title;
+
   /// Shown instead of the rows when [shares] is empty.
   final String emptyMessage;
 
@@ -24,6 +28,7 @@ class IncomesChart extends StatelessWidget {
     super.key,
     required this.shares,
     required this.currency,
+    this.title = 'earned',
     this.emptyMessage = 'No income in this period',
   });
 
@@ -45,68 +50,39 @@ class IncomesChart extends StatelessWidget {
     final total = shares.fold<double>(0, (s, e) => s + e.amount);
     final top = shares.take(shown).toList();
     final rest = restOf(shares);
-    return StatsCard(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Incomes',
-            style: TextStyle(
-              color: AppColors.lightGreen,
-              fontSize: 12.sp,
-              fontWeight: FontWeight.w500,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TotalLine(
+          total: formatMoney(total, currency: currency),
+          totalKey: const ValueKey('incomes-total'),
+          caption: top.isEmpty ? emptyMessage : title,
+          sentence: top.isEmpty,
+          captionKey: top.isEmpty ? const ValueKey('incomes-empty') : null,
+        ),
+        for (final share in top)
+          Padding(
+            padding: EdgeInsets.only(top: 16.h),
+            child: SourceShareRow(
+              key: ValueKey('income-source-${share.category.name}'),
+              share: share,
+              currency: currency,
             ),
           ),
-          SizedBox(height: 4.h),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+        if (rest.count > 0)
+          Padding(
+            // Lines up with the source names.
+            padding: EdgeInsets.only(top: 14.h, left: 44.r + 14.w),
             child: Text(
-              formatMoney(total, currency: currency),
-              key: const ValueKey('incomes-total'),
-              maxLines: 1,
-              style: TextStyle(
-                color: AppColors.white,
-                fontSize: 20.sp,
-                fontWeight: FontWeight.w700,
-              ),
+              '+${rest.count} more, '
+              '${formatMoney(rest.amount, currency: currency)} '
+              '(${formatPercent(rest.percent)})',
+              key: const ValueKey('incomes-more'),
+              style: TextStyle(color: AppColors.muted, fontSize: 13.sp),
             ),
           ),
-          SizedBox(height: 12.h),
-          if (top.isEmpty)
-            Text(
-              emptyMessage,
-              key: const ValueKey('incomes-empty'),
-              style: TextStyle(color: AppColors.offWhite, fontSize: 13.sp),
-            )
-          else
-            for (var i = 0; i < top.length; i++)
-              Padding(
-                padding: EdgeInsets.only(top: i == 0 ? 0 : 10.h),
-                child: SourceShareRow(
-                  key: ValueKey('income-source-${top[i].category.name}'),
-                  share: top[i],
-                  currency: currency,
-                ),
-              ),
-          if (rest.count > 0)
-            Padding(
-              padding: EdgeInsets.only(top: 10.h),
-              child: Text(
-                '+${rest.count} more · '
-                '${formatMoney(rest.amount, currency: currency)} '
-                '(${formatPercent(rest.percent)})',
-                key: const ValueKey('incomes-more'),
-                style: TextStyle(
-                  color: AppColors.offWhite,
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -130,89 +106,98 @@ class SourceShareRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = share.category.label;
     final percent = formatPercent(share.percent);
-    return Container(
-      padding: EdgeInsets.symmetric(vertical: 8.h, horizontal: 10.w),
-      decoration: BoxDecoration(
-        color: AppColors.offWhite.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(10.r),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final tint = share.category.tint;
+    final amount = formatMoney(share.amount, currency: currency);
+    return Semantics(
+      label: '$name, $amount, $percent',
+      excludeSemantics: true,
+      child: Row(
         children: [
-          Row(
-            children: [
-              share.category.categoryIcon.build(
-                size: 16.r,
-                color: AppColors.white,
-              ),
-              SizedBox(width: 8.w),
-              Expanded(
-                child: NameAndAmount(
+          IconCircle(
+            background: tint.background,
+            child: share.category.categoryIcon.build(
+              size: 22.r,
+              color: tint.foreground,
+            ),
+          ),
+          SizedBox(width: 14.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                NameAndAmount(
                   name: Text(
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 12.sp,
-                      fontWeight: FontWeight.w500,
+                      color: AppColors.ink,
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   amount: Text(
-                    formatMoney(share.amount, currency: currency),
+                    amount,
                     maxLines: 1,
                     style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 12.sp,
+                      color: AppColors.ink,
+                      fontSize: 15.sp,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: 6.h),
-          Row(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(30.r),
-                  child: Container(
-                    height: 6.h,
-                    color: AppColors.white.withValues(alpha: 0.2),
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      key: ValueKey('income-source-bar-${share.category.name}'),
-                      widthFactor: fillOf(share.percent),
-                      heightFactor: 1,
-                      child: Container(color: AppColors.lightGreen),
+                SizedBox(height: 4.h),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(30.r),
+                        child: Container(
+                          height: 8.h,
+                          color: AppColors.track,
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            key: ValueKey(
+                              'income-source-bar-${share.category.name}',
+                            ),
+                            widthFactor: fillOf(share.percent),
+                            heightFactor: 1,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: tint.chart,
+                                borderRadius: BorderRadius.circular(30.r),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    SizedBox(width: 10.w),
+                    // A fixed column, so every row's track has the same
+                    // length and the bars compare by eye.
+                    SizedBox(
+                      width: MediaQuery.textScalerOf(context).scale(44.w),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          percent,
+                          key: ValueKey(
+                            'income-source-percent-${share.category.name}',
+                          ),
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              SizedBox(width: 8.w),
-              // A fixed column, so every row's track has the same length
-              // and the bars compare by eye.
-              SizedBox(
-                width: 48.w,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    percent,
-                    key: ValueKey(
-                      'income-source-percent-${share.category.name}',
-                    ),
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 12.sp,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

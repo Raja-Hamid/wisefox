@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wisefox/core/common/widgets/glass_tab_bar.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
 import 'package:wisefox/core/common/widgets/toast.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
@@ -173,7 +174,7 @@ void main() {
       await pumpShell(tester, child: BottomNavBar(controller: controller));
       expect(find.byType(HomeScreen), findsOneWidget);
 
-      await tester.tap(find.text('See all').first);
+      await tester.tap(find.byKey(const ValueKey('home-spendings-see-all')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(controller.index, AppTab.transactions.index);
@@ -295,7 +296,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byType(CupertinoTabBar), findsOneWidget);
+      expect(find.byType(GlassTabBar), findsOneWidget);
     });
   });
 }

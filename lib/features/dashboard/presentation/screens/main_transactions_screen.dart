@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
 import 'package:wisefox/core/common/widgets/empty_state.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/core/utilities/app_assets.dart';
@@ -15,14 +16,15 @@ import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart'
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
+import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart'
+    show MinuteTicker;
+import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
 import 'package:wisefox/features/dashboard/presentation/utils/transaction_period.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/gradient_segmented_control.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/income_card.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/spendings_card.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/transaction_form_sheet.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/transaction_row.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/transactions_segment.dart';
 
-enum _CardAction { edit, delete }
+enum _RowAction { edit, delete }
 
 /// The user's currency code, defaulting to PKR.
 String _currencyOf(DashboardState state) {
@@ -30,16 +32,20 @@ String _currencyOf(DashboardState state) {
   return code.isEmpty ? 'PKR' : code;
 }
 
-/// The Transactions tab: incomes or spendings (newest first) for a period,
-/// with a count and total, pull-to-refresh, add (+), edit (tap) and
-/// Edit/Delete (long-press).
+/// The Transactions tab: incomes or spendings for a period, newest first and
+/// grouped by day, with a count and total, pull-to-refresh, add (+), edit
+/// (tap) and Edit/Delete (long-press).
+///
+/// A [MinuteTicker] keeps the period and the day headers ("Today") right when
+/// the screen stays open past midnight.
 ///
 /// The segment comes from the shell's [TransactionsSegmentScope] when there
 /// is one, so other tabs can preselect it; otherwise from [initialKind].
 /// Changes go to [DashboardBloc]; their dialogs come from the shell's
 /// DashboardFeedbackListener.
 class MainTransactionsScreen extends StatefulWidget {
-  /// Source of "now" for the period filter and the form's default date.
+  /// Source of "now" for the period filter, the day headers and the form's
+  /// default date.
   final DateTime Function()? clock;
 
   /// Segment shown first when no [TransactionsSegmentScope] is above.
@@ -97,191 +103,209 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      backgroundColor: AppColors.eggWhite,
-      navigationBar: CupertinoNavigationBar(
-        automaticallyImplyLeading: false,
-        middle: Text(
-          'Main Transactions',
-          style: TextStyle(
-            color: AppColors.lightBlack,
-            fontSize: 25.sp,
-            fontWeight: FontWeight.w800,
+    return MinuteTicker(
+      builder:
+          (context) => BlocBuilder<DashboardBloc, DashboardState>(
+            buildWhen:
+                (previous, current) =>
+                    previous.hasData != current.hasData ||
+                    previous.status != current.status ||
+                    previous.loadError != current.loadError ||
+                    previous.incomes != current.incomes ||
+                    previous.spendings != current.spendings ||
+                    previous.user?.currency != current.user?.currency,
+            builder:
+                (context, state) =>
+                    state.hasData
+                        ? _content(context, state)
+                        : _withoutData(context, state),
           ),
-        ),
-      ),
-      child: SafeArea(
-        child: BlocBuilder<DashboardBloc, DashboardState>(
-          buildWhen:
-              (previous, current) =>
-                  previous.hasData != current.hasData ||
-                  previous.status != current.status ||
-                  previous.loadError != current.loadError ||
-                  previous.incomes != current.incomes ||
-                  previous.spendings != current.spendings ||
-                  previous.user?.currency != current.user?.currency,
-          builder: (context, state) {
-            if (!state.hasData) {
-              return state.status == DashboardStatus.failure
+    );
+  }
+
+  /// The first load, or its failure.
+  Widget _withoutData(BuildContext context, DashboardState state) {
+    return AuroraPage(
+      titleBar: const AuroraTabTitle('Transactions'),
+      // About as tall as the loaded sky, so the snow hardly moves.
+      header: SizedBox(height: 134.h),
+      slivers: [
+        AuroraFill(
+          child:
+              state.status == DashboardStatus.failure
                   ? ErrorRetry(
                     message: state.loadError ?? "Couldn't load your data.",
                     onRetry: () => _retry(context),
                   )
-                  : const Center(child: CupertinoActivityIndicator());
-            }
-            return Stack(
-              children: [
-                _content(context, state),
-                Positioned(
-                  right: 20.w,
-                  bottom: _addButtonInset,
-                  child: _addButton(),
-                ),
-              ],
-            );
-          },
+                  : const Center(child: CupertinoActivityIndicator()),
         ),
-      ),
+      ],
     );
   }
 
   Widget _content(BuildContext context, DashboardState state) {
     final currency = _currencyOf(state);
     final now = _now();
-    final incomes =
+    final List<DayGroup<Object>> days =
         _isIncome
-            ? (state.incomes
-                .where((e) => _period.contains(e.date, now))
-                .toList()
-              ..sort((a, b) => b.date.compareTo(a.date)))
-            : const <IncomeEntity>[];
-    final spendings =
-        _isIncome
-            ? const <SpendingEntity>[]
-            : (state.spendings
-                .where((e) => _period.contains(e.date, now))
-                .toList()
-              ..sort((a, b) => b.date.compareTo(a.date)));
-    final count = _isIncome ? incomes.length : spendings.length;
-    final total =
-        _isIncome
-            ? incomes.fold<double>(0, (sum, e) => sum + e.amount)
-            : spendings.fold<double>(0, (sum, e) => sum + e.amount);
+            ? _days<IncomeEntity>(state.incomes, (e) => e.date, (e) => e.amount)
+            : _days<SpendingEntity>(
+              state.spendings,
+              (e) => e.date,
+              (e) => e.amount,
+            );
+    // One flat list of headers and rows, so the sliver builds only what is on
+    // screen.
+    final items = <Object>[
+      for (final day in days) ...[day, ...day.entries],
+    ];
+    final count = items.length - days.length;
+    final total = days.fold<double>(0, (sum, day) => sum + day.total);
 
-    return CustomScrollView(
-      key: const ValueKey('transactions-scroll'),
-      physics: const AlwaysScrollableScrollPhysics(
-        parent: BouncingScrollPhysics(),
+    return AuroraPage(
+      scrollKey: const ValueKey('transactions-scroll'),
+      onRefresh: () => _refresh(context),
+      floating: AddFab(
+        key: const ValueKey('transactions-add'),
+        semanticLabel: _isIncome ? 'Add income' : 'Add spending',
+        onPressed: () => _add(context, currency),
       ),
-      slivers: [
-        CupertinoSliverRefreshControl(onRefresh: () => _refresh(context)),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (state.status == DashboardStatus.failure)
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 10.h),
-                    child: ErrorRetry(
-                      message: state.loadError ?? "Couldn't refresh your data.",
-                      onRetry: () => _retry(context),
-                    ),
-                  ),
-                GradientSegmentedControl(
-                  selectedSegment: _kind.segment,
-                  onValueChanged: (value) {
-                    if (value != null) {
-                      _kind = TransactionKindLabel.fromSegment(value);
-                    }
-                  },
-                ),
-                SizedBox(height: 16.h),
-                _PeriodChips(
-                  selected: _period,
-                  onSelected: (period) => setState(() => _period = period),
-                ),
-                SizedBox(height: 16.h),
-                _SummaryHeader(
-                  count: count,
-                  noun:
-                      _isIncome
-                          ? (count == 1 ? 'income' : 'incomes')
-                          : (count == 1 ? 'spending' : 'spendings'),
-                  period: _period,
-                  total:
-                      _isIncome || total == 0
-                          ? formatMoney(total, currency: currency)
-                          : formatMoney(-total, currency: currency),
-                ),
-                SizedBox(height: 16.h),
-              ],
+      titleBarHeight:
+          kMinInteractiveDimensionCupertino +
+          10 +
+          SkySegmentedControl.heightOf(context),
+      titleBar: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AuroraTabTitle(
+            'Transactions',
+            trailing: _PeriodButton(
+              period: _period,
+              onPressed: () => _choosePeriod(context),
             ),
           ),
-        ),
+          const SizedBox(height: 10),
+          SkySegmentedControl<TransactionKind>(
+            segments: {
+              for (final kind in TransactionKind.values) kind: kind.label,
+            },
+            selected: _kind,
+            onChanged: (kind) => _kind = kind,
+          ),
+        ],
+      ),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(height: 18.h),
+          _Summary(
+            total: formatMoney(total, currency: currency),
+            count:
+                _isIncome
+                    ? '$count ${count == 1 ? 'income' : 'incomes'}'
+                    : '$count ${count == 1 ? 'spending' : 'spendings'}',
+          ),
+        ],
+      ),
+      slivers: [
+        if (state.status == DashboardStatus.failure)
+          SliverToBoxAdapter(
+            child: ErrorRetry(
+              message: state.loadError ?? "Couldn't refresh your data.",
+              onRetry: () => _retry(context),
+            ),
+          ),
         if (count == 0)
-          SliverFillRemaining(
-            hasScrollBody: false,
+          AuroraFill(
             child: Padding(
-              padding: EdgeInsets.only(bottom: 80.h),
+              padding: EdgeInsets.only(bottom: _addButtonRoom),
               child: EmptyState(
                 key: const ValueKey('transactions-empty'),
                 asset:
                     _isIncome ? AppAssets.dollarCircle : AppAssets.emptyWallet,
                 title: _emptyTitle(),
                 message: 'Tap + to add one.',
-                actionLabel: _isIncome ? 'Add income' : 'Add spending',
-                onAction: () => _add(context, currency),
               ),
             ),
           )
         else
           SliverPadding(
-            // Bottom room so the last row scrolls clear of the + button
-            // (its inset, its size and a gap), on any screen size.
-            padding: EdgeInsets.fromLTRB(
-              20.w,
-              0,
-              20.w,
-              _addButtonInset + _addButtonSize + 16.h,
-            ),
-            sliver: SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 16.w,
-                mainAxisSpacing: 16.h,
-                mainAxisExtent: _cardExtent(context),
-              ),
-              delegate: SliverChildBuilderDelegate(childCount: count, (
-                context,
-                index,
-              ) {
-                if (_isIncome) {
-                  final income = incomes[index];
-                  return IncomeCard(
-                    key: ValueKey('transaction-income-${income.id ?? index}'),
-                    income: income,
-                    currency: currency,
-                    onTap: () => _editIncome(context, income, currency),
-                    onLongPress:
-                        () => _incomeOptions(context, income, currency),
-                  );
-                }
-                final spending = spendings[index];
-                return SpendingsCard(
-                  key: ValueKey('transaction-spending-${spending.id ?? index}'),
-                  spending: spending,
-                  currency: currency,
-                  onTap: () => _editSpending(context, spending, currency),
-                  onLongPress:
-                      () => _spendingOptions(context, spending, currency),
-                );
-              }),
+            padding: EdgeInsets.fromLTRB(24.w, 0, 24.w, _bottomRoom(context)),
+            sliver: SliverList.builder(
+              itemCount: items.length,
+              itemBuilder:
+                  (context, index) => switch (items[index]) {
+                    final DayGroup<Object> day => TransactionDayHeader(
+                      heading: dayHeading(day.day, now),
+                      total: day.total,
+                      currency: currency,
+                      isFirst: index == 0,
+                    ),
+                    final IncomeEntity income => TransactionRow(
+                      key: ValueKey('transaction-income-${income.id ?? index}'),
+                      category: income.type.label,
+                      icon: income.type.categoryIcon,
+                      tint: income.type.tint,
+                      amount: income.amount,
+                      isIncome: true,
+                      currency: currency,
+                      date: income.date,
+                      description: income.description,
+                      onTap: () => _editIncome(context, income, currency),
+                      onLongPress:
+                          () => _incomeOptions(context, income, currency),
+                    ),
+                    final SpendingEntity spending => TransactionRow(
+                      key: ValueKey(
+                        'transaction-spending-${spending.id ?? index}',
+                      ),
+                      category: spending.category.label,
+                      icon: spending.category.categoryIcon,
+                      tint: spending.category.tint,
+                      amount: spending.amount,
+                      isIncome: false,
+                      currency: currency,
+                      date: spending.date,
+                      description: spending.description,
+                      onTap: () => _editSpending(context, spending, currency),
+                      onLongPress:
+                          () => _spendingOptions(context, spending, currency),
+                    ),
+                    _ => const SizedBox.shrink(),
+                  },
             ),
           ),
       ],
     );
+  }
+
+  /// The [entries] of the chosen period, newest first, by day.
+  List<DayGroup<T>> _days<T>(
+    List<T> entries,
+    DateTime Function(T) dateOf,
+    double Function(T) amountOf,
+  ) {
+    final now = _now();
+    final shown =
+        entries.where((e) => _period.contains(dateOf(e), now)).toList()
+          ..sort((a, b) => dateOf(b).compareTo(dateOf(a)));
+    return groupByDay(shown, dateOf: dateOf, amountOf: amountOf);
+  }
+
+  /// Room for the + button: its inset, its size and a gap.
+  double get _addButtonRoom => 18.h + 60.r + 16.h;
+
+  /// Bottom room so the last row scrolls clear of the + button above the tab
+  /// bar.
+  double _bottomRoom(BuildContext context) =>
+      MediaQuery.paddingOf(context).bottom + _addButtonRoom;
+
+  Future<void> _choosePeriod(BuildContext context) async {
+    final picked = await showCupertinoModalPopup<TransactionPeriod>(
+      context: context,
+      builder: (context) => _PeriodSheet(selected: _period),
+    );
+    if (picked != null && mounted) setState(() => _period = picked);
   }
 
   String _emptyTitle() {
@@ -298,69 +322,6 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
       case TransactionPeriod.all:
         return 'No $noun yet';
     }
-  }
-
-  /// A card's height: 170.h, plus what its four lines of text (about 80.sp
-  /// at 1x) gain at the user's text size, so large text never overflows it.
-  double _cardExtent(BuildContext context) {
-    final text = 80.sp;
-    return 170.h + MediaQuery.textScalerOf(context).scale(text) - text;
-  }
-
-  /// The + button's diameter and its distance from the bottom edge.
-  double get _addButtonSize => 60.r;
-  double get _addButtonInset => 20.h;
-
-  Widget _addButton() {
-    final spendings = !_isIncome;
-    return Builder(
-      builder:
-          (context) => Semantics(
-            button: true,
-            label: spendings ? 'Add spending' : 'Add income',
-            // The child's semantics are excluded, so the tap is declared
-            // here.
-            onTap:
-                () => _add(
-                  context,
-                  _currencyOf(context.read<DashboardBloc>().state),
-                ),
-            excludeSemantics: true,
-            child: Container(
-              height: _addButtonSize,
-              width: _addButtonSize,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(30.r),
-                border: Border.all(
-                  color:
-                      spendings
-                          ? AppColors.purple.withValues(alpha: 0.45)
-                          : AppColors.green.withValues(alpha: 0.15),
-                ),
-              ),
-              child: CupertinoButton(
-                key: const ValueKey('transactions-add'),
-                padding: EdgeInsets.zero,
-                sizeStyle: CupertinoButtonSize.large,
-                color:
-                    spendings
-                        ? AppColors.purple.withValues(alpha: 0.40)
-                        : AppColors.lightGreen,
-                borderRadius: BorderRadius.circular(30.r),
-                onPressed:
-                    () => _add(
-                      context,
-                      _currencyOf(context.read<DashboardBloc>().state),
-                    ),
-                child: Icon(
-                  CupertinoIcons.add,
-                  color: spendings ? AppColors.purple : AppColors.mediumGreen,
-                  size: 30.sp,
-                ),
-              ),
-            ),
-          ),
-    );
   }
 
   // ---- Actions ------------------------------------------------------------
@@ -416,13 +377,13 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
     bloc.add(UpdateSpendingRequested(entity: result));
   }
 
-  Future<_CardAction?> _options(BuildContext context, String title) =>
-      DialogHelpers.showActionSheet<_CardAction>(
+  Future<_RowAction?> _options(BuildContext context, String title) =>
+      DialogHelpers.showActionSheet<_RowAction>(
         context,
         title: title,
         actions: const [
-          ('Edit', false, _CardAction.edit),
-          ('Delete', true, _CardAction.delete),
+          ('Edit', false, _RowAction.edit),
+          ('Delete', true, _RowAction.delete),
         ],
       );
 
@@ -433,12 +394,12 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
   ) async {
     final bloc = context.read<DashboardBloc>();
     final amount = formatMoney(income.amount, currency: currency);
-    final action = await _options(context, '${income.type.label} · $amount');
+    final action = await _options(context, '${income.type.label}, $amount');
     if (!context.mounted) return;
     switch (action) {
-      case _CardAction.edit:
+      case _RowAction.edit:
         await _editIncome(context, income, currency);
-      case _CardAction.delete:
+      case _RowAction.delete:
         final id = income.id;
         if (id == null) return;
         final ok = await DialogHelpers.showConfirm(
@@ -465,13 +426,13 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
     final amount = formatMoney(spending.amount, currency: currency);
     final action = await _options(
       context,
-      '${spending.category.label} · $amount',
+      '${spending.category.label}, $amount',
     );
     if (!context.mounted) return;
     switch (action) {
-      case _CardAction.edit:
+      case _RowAction.edit:
         await _editSpending(context, spending, currency);
-      case _CardAction.delete:
+      case _RowAction.delete:
         final id = spending.id;
         if (id == null) return;
         final ok = await DialogHelpers.showConfirm(
@@ -506,132 +467,129 @@ class _MainTransactionsScreenState extends State<MainTransactionsScreen> {
   }
 }
 
-/// One-choice chips for the period filter.
-class _PeriodChips extends StatelessWidget {
-  final TransactionPeriod selected;
-  final ValueChanged<TransactionPeriod> onSelected;
+/// The period's total and count.
+class _Summary extends StatelessWidget {
+  final String total;
+  final String count;
 
-  const _PeriodChips({required this.selected, required this.onSelected});
+  const _Summary({required this.total, required this.count});
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      // Tall enough for the 44 px tap targets around the 36.h pills.
-      height: math.max(36.h, kMinInteractiveDimensionCupertino),
-      // Five chips: built eagerly, so every one is reachable.
-      child: SingleChildScrollView(
-        key: const ValueKey('transactions-periods'),
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: [
-            for (final period in TransactionPeriod.values) ...[
-              if (period.index > 0) SizedBox(width: 8.w),
-              _chip(period),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _chip(TransactionPeriod period) {
-    final isSelected = period == selected;
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: period.label,
-      // The child's semantics are excluded, so the tap is declared here.
-      onTap: () => onSelected(period),
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: ValueKey('period-${period.name}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onSelected(period),
-        // A 44 px tall target around the 36.h pill.
-        child: Center(
-          child: Container(
-            height: 36.h,
-            alignment: Alignment.center,
-            padding: EdgeInsets.symmetric(horizontal: 14.w),
-            decoration: BoxDecoration(
-              color: isSelected ? AppColors.darkBlue : AppColors.white,
-              border: Border.all(
-                color:
-                    isSelected
-                        ? AppColors.darkBlue
-                        : AppColors.darkGrey.withValues(alpha: 0.3),
-              ),
-              borderRadius: BorderRadius.circular(18.r),
-            ),
-            child: Text(
-              period.label,
-              style: TextStyle(
-                color: isSelected ? AppColors.white : AppColors.lightBlack,
-                fontSize: 13.sp,
-                fontWeight: FontWeight.w600,
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            total,
+            key: const ValueKey('transactions-total'),
+            maxLines: 1,
+            style: TextStyle(
+              color: AppColors.white,
+              fontSize: 28.sp,
+              height: 1.2,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
             ),
           ),
         ),
+        Text(
+          count,
+          key: const ValueKey('transactions-count'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: AppColors.haze, fontSize: 13.sp),
+        ),
+      ],
+    );
+  }
+}
+
+/// Shows the period; tapping it changes it.
+class _PeriodButton extends StatelessWidget {
+  final TransactionPeriod period;
+  final VoidCallback onPressed;
+
+  const _PeriodButton({required this.period, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Period, ${period.label}',
+      // The child's semantics are excluded, so the tap is declared here.
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: SkyPillButton(
+        key: const ValueKey('transactions-period'),
+        label: period.label,
+        icon: CupertinoIcons.calendar,
+        onPressed: onPressed,
       ),
     );
   }
 }
 
-/// "3 incomes · This month" and the period's total.
-class _SummaryHeader extends StatelessWidget {
-  final int count;
-  final String noun;
-  final TransactionPeriod period;
-  final String total;
+/// Every period, with a tick on the [selected] one. Closes with the choice.
+class _PeriodSheet extends StatelessWidget {
+  final TransactionPeriod selected;
 
-  const _SummaryHeader({
-    required this.count,
-    required this.noun,
-    required this.period,
-    required this.total,
-  });
+  const _PeriodSheet({required this.selected});
 
   @override
   Widget build(BuildContext context) {
-    // The total keeps its natural width (up to 55% of the row, then it
-    // shrinks), and the label takes everything else, so "104 spendings ·
-    // Last 3 months" is cut only when the two really don't fit.
-    return LayoutBuilder(
-      builder:
-          (context, constraints) => Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '$count $noun · ${period.label}',
-                  key: const ValueKey('transactions-count'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: AppColors.grey, fontSize: 13.sp),
-                ),
-              ),
-              SizedBox(width: 10.w),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: constraints.maxWidth * 0.55,
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    total,
-                    key: const ValueKey('transactions-total'),
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: AppColors.lightBlack,
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w700,
+    return CupertinoActionSheet(
+      title: Text(
+        'Show transactions from',
+        style: DialogHelpers.messageStyle(context),
+      ),
+      actions: [
+        for (final period in TransactionPeriod.values)
+          Semantics(
+            selected: period == selected,
+            child: CupertinoActionSheetAction(
+              key: ValueKey('period-${period.name}'),
+              onPressed: () => Navigator.of(context).pop(period),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Balances the tick, so the labels stay centred.
+                  SizedBox(width: 28.r),
+                  Flexible(
+                    child: Text(
+                      period.label,
+                      textAlign: TextAlign.center,
+                      style: DialogHelpers.actionStyle(
+                        context,
+                        bold: period == selected,
+                      ),
                     ),
                   ),
-                ),
+                  SizedBox(
+                    width: 28.r,
+                    child:
+                        period == selected
+                            ? Icon(
+                              CupertinoIcons.checkmark_alt,
+                              size: 20.r,
+                              color: AppColors.indigo,
+                            )
+                            : null,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
+      ],
+      cancelButton: CupertinoActionSheetAction(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(
+          'Cancel',
+          style: DialogHelpers.actionStyle(context, bold: true),
+        ),
+      ),
     );
   }
 }

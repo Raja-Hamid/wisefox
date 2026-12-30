@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:wisefox/core/common/widgets/glass_tab_bar.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/core/utilities/parse.dart';
@@ -17,6 +18,7 @@ import 'package:wisefox/features/authorization/presentation/screens/sign_in_scre
 import 'package:wisefox/features/dashboard/domain/services/finance_aggregator.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
+import 'package:wisefox/features/dashboard/presentation/screens/main_transactions_screen.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/statistics_screen.dart';
 import 'package:wisefox/features/onboarding/presentation/screens/onboarding_screens.dart';
 import 'package:wisefox/features/profile/presentation/screens/profile_screen.dart';
@@ -25,9 +27,7 @@ import 'package:wisefox/main.dart' as app;
 import 'helpers.dart';
 
 Future<void> tapTab(WidgetTester tester, int index) async {
-  final bar = tester.getRect(find.byType(CupertinoTabBar));
-  final slot = bar.width / 4;
-  await tester.tapAt(Offset(bar.left + slot * (index + 0.5), bar.center.dy));
+  await tester.tap(find.byKey(ValueKey('tab-$index')));
   await tester.pump(const Duration(milliseconds: 500));
 }
 
@@ -103,29 +103,31 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(
-      find.byKey(ValueKey(isDaytime(now) ? 'greeting-sun' : 'greeting-moon')),
-      findsOneWidget,
-    );
 
-    // The income carousel shows the most recent seeded income.
+    // The most recent seeded spending is listed.
     final latest =
         await client
-            .from('incomes')
+            .from('spendings')
             .select('id, amount')
             .order('date', ascending: false)
             .limit(1)
             .single();
-    final latestCard = find.byKey(ValueKey('home-income-${latest['id']}'));
-    await pumpUntil(tester, latestCard);
+    final latestRow = find.byKey(
+      ValueKey('home-spending-${latest['id']}'),
+      skipOffstage: false,
+    );
+    await pumpUntil(tester, latestRow);
     expect(
       find.descendant(
-        of: latestCard,
-        matching: find.text(formatMoney((latest['amount'] as num).toDouble())),
+        of: latestRow,
+        matching: find.text(
+          plainAmount(-(latest['amount'] as num).toDouble()),
+          skipOffstage: false,
+        ),
+        skipOffstage: false,
       ),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('home-incomes-empty')), findsNothing);
 
     // The shell's first fetch also loaded the three seeded goals.
     final savings =
@@ -138,10 +140,10 @@ void main() {
 
     // Switch tabs.
     await tapTab(tester, 1);
-    await pumpUntil(tester, find.text('Main Transactions'));
+    await pumpUntil(tester, find.byType(MainTransactionsScreen));
     await tapTab(tester, 2);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(CupertinoTabBar), findsOneWidget);
+    expect(find.byType(GlassTabBar), findsOneWidget);
 
     // Statistics opens on this month; its year view matches a per-month
     // sum(amount) of the user's spendings.
@@ -182,7 +184,7 @@ void main() {
 
     // Savings lists the seeded goals with their category icons.
     await tapTab(tester, 3);
-    await pumpUntil(tester, find.text('My Active Savings'));
+    await pumpUntil(tester, find.byKey(const ValueKey('savings-total-saved')));
     await pumpUntil(tester, find.text('Flutter course'));
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -198,7 +200,7 @@ void main() {
     // Sign-out asks for confirmation first.
     final confirmSignOut = find.widgetWithText(
       CupertinoDialogAction,
-      'Sign Out',
+      'Sign out',
     );
     await pumpUntil(tester, confirmSignOut);
     await tester.tap(confirmSignOut);

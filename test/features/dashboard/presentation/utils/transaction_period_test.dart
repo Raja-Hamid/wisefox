@@ -48,7 +48,52 @@ void main() {
       'Last month',
       'Last 3 months',
       'This year',
-      'All',
+      'All time',
     ]);
+  });
+
+  group('groupByDay', () {
+    List<DayGroup<(DateTime, double)>> group(
+      List<(DateTime, double)> entries,
+    ) => groupByDay(entries, dateOf: (e) => e.$1, amountOf: (e) => e.$2);
+
+    test('keeps the order and totals each local calendar day', () {
+      final groups = group([
+        (DateTime(2026, 3, 15, 23, 59), 1),
+        (DateTime(2026, 3, 15), 2.5),
+        (DateTime(2026, 3, 14, 23, 59), 4),
+        (DateTime(2026, 2, 14), 8),
+        (DateTime(2025, 2, 14), 16),
+      ]);
+      expect(groups.map((g) => g.day), [
+        DateTime(2026, 3, 15),
+        DateTime(2026, 3, 14),
+        DateTime(2026, 2, 14),
+        DateTime(2025, 2, 14),
+      ]);
+      expect(groups.map((g) => g.total), [3.5, 4, 8, 16]);
+      expect(groups.first.entries.map((e) => e.$2), [1, 2.5]);
+      expect(group([]), isEmpty);
+    });
+
+    test('reads UTC dates as local days', () {
+      final late = DateTime(2026, 3, 15, 23, 30);
+      final early = DateTime(2026, 3, 15, 0, 30);
+      final groups = group([(late.toUtc(), 1), (early.toUtc(), 1)]);
+      expect(groups.single.day, DateTime(2026, 3, 15));
+    });
+  });
+
+  test('day headings name today and yesterday, then the date', () {
+    expect(dayHeading(DateTime(2026, 3, 15), now), 'Today');
+    expect(dayHeading(DateTime(2026, 3, 14, 23, 59), now), 'Yesterday');
+    expect(dayHeading(DateTime(2026, 3, 13), now), 'Friday 13 March');
+    expect(dayHeading(DateTime(2025, 12, 28), now), 'Sunday 28 December 2025');
+    // Yesterday across a month and a year.
+    expect(
+      dayHeading(DateTime(2025, 12, 31, 8), DateTime(2026, 1, 1)),
+      'Yesterday',
+    );
+    expect(recentDayName(DateTime(2026, 3, 13), now), isNull);
   });
 }

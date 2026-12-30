@@ -257,7 +257,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(CupertinoDialogAction),
-          matching: find.text('Sign Out'),
+          matching: find.text('Sign out'),
         ),
       );
       await tester.pumpAndSettle();
@@ -277,7 +277,7 @@ void main() {
       verifyNever(() => bloc.add(any()));
     });
 
-    testWidgets('section headers and footers are readable on eggWhite', (
+    testWidgets('section headers and footers are readable on the snow', (
       tester,
     ) async {
       usePhoneSize(tester);
@@ -297,12 +297,10 @@ void main() {
         return (luminance(hi) + 0.05) / (luminance(lo) + 0.05);
       }
 
-      final background = AppColors.eggWhite;
-      for (final text in [
-        'CURRENCY',
-        'ACCOUNT',
-        'Amounts are shown in this currency. They are not converted.',
-      ]) {
+      final background = AppColors.snow;
+      const footer =
+          'Amounts are shown in this currency. They are not converted.';
+      for (final text in ['Currency', 'Account', footer]) {
         final style = DefaultTextStyle.of(
           tester.element(find.text(text)),
         ).style.merge(tester.widget<Text>(find.text(text)).style);
@@ -312,7 +310,12 @@ void main() {
           greaterThanOrEqualTo(4.5),
           reason: '"$text" in ${style.color}',
         );
-        expect(style.fontSize, lessThanOrEqualTo(14), reason: text);
+        // Headings lead; the explanation stays smaller.
+        expect(
+          style.fontSize,
+          text == footer ? lessThanOrEqualTo(14) : inInclusiveRange(16, 20),
+          reason: text,
+        );
       }
 
       final danger = find.text(
@@ -340,7 +343,15 @@ void main() {
     const button = ValueKey('delete-account-confirm');
 
     bool enabled(WidgetTester tester) =>
-        tester.widget<CupertinoButton>(find.byKey(button)).onPressed != null;
+        tester
+            .widget<CupertinoButton>(
+              find.descendant(
+                of: find.byKey(button),
+                matching: find.byType(CupertinoButton),
+              ),
+            )
+            .onPressed !=
+        null;
 
     testWidgets('explains everything that is deleted', (tester) async {
       usePhoneSize(tester);
@@ -462,21 +473,6 @@ void main() {
       expect(buttonBottom, lessThanOrEqualTo(keyboardTop + 0.5));
     });
 
-    testWidgets('the white card clips its scrolling content', (tester) async {
-      usePhoneSize(tester);
-      when(() => bloc.state).thenReturn(ready);
-      await tester.pumpApp(const DeleteAccountScreen(), blocs: providers());
-      final card = tester.widget<Container>(
-        find
-            .ancestor(
-              of: find.byType(SingleChildScrollView),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      expect(card.clipBehavior, Clip.antiAlias);
-    });
-
     test('the intro text has no hard line break', () {
       // Checked in the source so the wording can wrap on its own.
       expect(
@@ -573,7 +569,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Deleting Account'), findsOneWidget);
+      expect(find.text('Deleting account'), findsOneWidget);
 
       controller.add(
         ready.copyWith(
@@ -586,7 +582,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Deleting Account'), findsNothing);
+      expect(find.text('Deleting account'), findsNothing);
       expect(find.text("Can't reach the server."), findsOneWidget);
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
@@ -641,7 +637,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Updating Currency'), findsOneWidget);
+      expect(find.text('Updating currency'), findsOneWidget);
 
       controller.add(
         withAction(
@@ -652,7 +648,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Updating Currency'), findsNothing);
+      expect(find.text('Updating currency'), findsNothing);
       expect(find.text('Currency set to USD.'), findsOneWidget);
       expect(find.byType(CupertinoAlertDialog), findsNothing);
       await tester.pump(const Duration(seconds: 3));
@@ -689,7 +685,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Deleting Account'), findsOneWidget);
+      expect(find.text('Deleting account'), findsOneWidget);
 
       controller.add(
         withAction(
@@ -700,7 +696,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Deleting Account'), findsNothing);
+      expect(find.text('Deleting account'), findsNothing);
       expect(find.byType(CupertinoAlertDialog), findsNothing);
 
       expect(find.text('Your account has been deleted.'), findsOneWidget);

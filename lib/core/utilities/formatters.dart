@@ -106,3 +106,10 @@ String relativeTime(DateTime date, {DateTime? now}) {
   if (days < 7) return '$days days ago';
   return shortDate(local);
 }
+
+/// [formatMoney] without the currency symbol ("300,000", "+1,500"), for a
+/// figure that sits next to one that has it.
+String plainAmount(double amount, {bool signed = false}) => formatMoney(
+  amount,
+  signed: signed,
+).replaceFirst(currencySymbols['PKR']!, '');

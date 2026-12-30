@@ -71,7 +71,7 @@ class _ToastView extends StatelessWidget {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.toastBackground,
+                  color: AppColors.night,
                   borderRadius: BorderRadius.circular(22),
                 ),
                 child: Text(

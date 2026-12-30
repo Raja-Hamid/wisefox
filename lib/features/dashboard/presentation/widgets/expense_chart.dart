@@ -31,10 +31,14 @@ class ExpenseChart extends StatelessWidget {
   final List<ChartBucket> buckets;
   final String currency;
 
-  /// Shown above the total, e.g. "Spent this month" or "Last 7 days".
+  /// Shown with the total, e.g. "spent so far".
   final String title;
 
-  /// The bar drawn in green (today, or the current week or month).
+  /// Puts a large total beside a small chart (Home) instead of a line of
+  /// text above a full one.
+  final bool compact;
+
+  /// The bar drawn in colour (today, or the current week or month).
   final int? highlightIndex;
 
   /// Shown under the total when every bucket is empty, e.g. "No spending
@@ -52,6 +56,7 @@ class ExpenseChart extends StatelessWidget {
     this.highlightIndex,
     this.emptyCaption,
     this.chartHeight,
+    this.compact = false,
   });
 
   /// The y-axis top: a little above the tallest bar, or 1 when every bucket
@@ -64,65 +69,87 @@ class ExpenseChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = buckets.fold<double>(0, (s, b) => s + b.amount);
-    return StatsCard(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            title,
+    final nothing = total == 0 && emptyCaption != null;
+    final headline = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            formatMoney(total, currency: currency),
+            key: const ValueKey('expense-chart-total'),
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: AppColors.offWhite, fontSize: 12.sp),
-          ),
-          SizedBox(height: 2.h),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              formatMoney(total, currency: currency),
-              key: const ValueKey('expense-chart-total'),
-              maxLines: 1,
-              style: TextStyle(
-                color: AppColors.white,
-                fontSize: 22.sp,
-                fontWeight: FontWeight.w600,
-              ),
+            style: TextStyle(
+              color: AppColors.ink,
+              fontSize: 24.sp,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
             ),
           ),
-          if (total == 0 && emptyCaption != null) ...[
-            SizedBox(height: 2.h),
-            Text(
+        ),
+        SizedBox(height: 2.h),
+        nothing
+            ? Text(
               emptyCaption!,
               key: const ValueKey('expense-chart-empty'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: AppColors.offWhite, fontSize: 12.sp),
+              style: TextStyle(color: AppColors.muted, fontSize: 13.sp),
+            )
+            : Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: AppColors.muted, fontSize: 13.sp),
             ),
-          ],
-          SizedBox(height: 16.h),
-          SizedBox(
-            height: chartHeight ?? 160.h,
-            child: Semantics(
-              label: [
-                for (final b in buckets)
-                  '${b.label} ${formatMoney(b.amount, currency: currency)}',
-              ].join(', '),
-              excludeSemantics: true,
-              child: LayoutBuilder(
-                builder: (context, constraints) => _bars(constraints.maxWidth),
-              ),
-            ),
-          ),
-        ],
+      ],
+    );
+    final chart = SizedBox(
+      height: chartHeight ?? (compact ? 92.h : 160.h),
+      child: Semantics(
+        label: [
+          for (final b in buckets)
+            '${b.label} ${formatMoney(b.amount, currency: currency)}',
+        ].join(', '),
+        excludeSemantics: true,
+        child: LayoutBuilder(
+          builder: (context, constraints) => _bars(constraints.maxWidth),
+        ),
       ),
+    );
+    if (compact) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(flex: 2, child: headline),
+          SizedBox(width: 12.w),
+          Expanded(flex: 3, child: chart),
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TotalLine(
+          total: formatMoney(total, currency: currency),
+          totalKey: const ValueKey('expense-chart-total'),
+          caption: nothing ? emptyCaption! : title,
+          sentence: nothing,
+          captionKey: nothing ? const ValueKey('expense-chart-empty') : null,
+        ),
+        SizedBox(height: 16.h),
+        chart,
+      ],
     );
   }
 
   Widget _bars(double width) {
     final count = math.max(buckets.length, 1);
     final slot = width / count;
-    final barWidth = (slot * 0.5).clamp(4.w, 22.w);
+    final barWidth = (slot * (compact ? 0.52 : 0.5)).clamp(4.w, 30.w);
     final labelHeight = 22.h;
     final maxY = maxYOf(buckets);
     return BarChart(
@@ -132,14 +159,7 @@ class ExpenseChart extends StatelessWidget {
         minY: 0,
         alignment: BarChartAlignment.spaceAround,
         borderData: FlBorderData(show: false),
-        gridData: FlGridData(
-          drawVerticalLine: false,
-          getDrawingHorizontalLine:
-              (_) => FlLine(
-                color: AppColors.white.withValues(alpha: 0.2),
-                strokeWidth: 1,
-              ),
-        ),
+        gridData: const FlGridData(show: false),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(),
           leftTitles: const AxisTitles(),
@@ -161,16 +181,21 @@ class ExpenseChart extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        buckets[i].label,
+                        compact
+                            ? buckets[i].label.substring(0, 1)
+                            : buckets[i].label,
                         key: ValueKey('chart-label-$i'),
                         maxLines: 1,
                         style: TextStyle(
                           color:
                               i == highlightIndex
-                                  ? AppColors.lightGreen
-                                  : AppColors.white,
+                                  ? AppColors.ink
+                                  : AppColors.muted,
                           fontSize: 12.sp,
-                          fontWeight: FontWeight.w500,
+                          fontWeight:
+                              i == highlightIndex
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                         ),
                       ),
                     ),
@@ -181,15 +206,15 @@ class ExpenseChart extends StatelessWidget {
           ),
         ),
         barTouchData: BarTouchData(
-          // A touch anywhere in a bar's slot counts, its empty track
-          // included, so a Rs. 0 bar still shows its tooltip.
+          // A touch anywhere in a bar's slot counts, also above it, so a
+          // Rs. 0 bar still shows its tooltip.
           allowTouchBarBackDraw: true,
           touchExtraThreshold: EdgeInsets.symmetric(
             horizontal: math.max(0, (slot - barWidth) / 2),
-            vertical: 4.h,
+            vertical: chartHeight ?? 160.h,
           ),
           touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => AppColors.white,
+            getTooltipColor: (_) => AppColors.night,
             fitInsideHorizontally: true,
             fitInsideVertically: true,
             getTooltipItem:
@@ -197,7 +222,7 @@ class ExpenseChart extends StatelessWidget {
                   '${buckets[groupIndex].label}\n'
                   '${formatMoney(buckets[groupIndex].amount, currency: currency)}',
                   TextStyle(
-                    color: AppColors.darkBlue,
+                    color: AppColors.white,
                     fontSize: 12.sp,
                     fontWeight: FontWeight.w600,
                   ),
@@ -212,21 +237,27 @@ class ExpenseChart extends StatelessWidget {
                 BarChartRodData(
                   toY: buckets[i].amount,
                   width: barWidth,
-                  color:
+                  color: i == highlightIndex ? null : AppColors.barIdle,
+                  gradient:
                       i == highlightIndex
-                          ? AppColors.lightGreen
-                          : AppColors.white,
+                          ? const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [AppColors.chartLilac, AppColors.indigo],
+                          )
+                          : null,
                   // Rounded on top only, and only slightly: fl_chart never
                   // draws a rod shorter than its corners, so a full pill
                   // radius would make small amounts look as tall as the
                   // bar is wide.
                   borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(math.min(barWidth / 2, 4.r)),
+                    top: Radius.circular(math.min(barWidth / 2, 6.r)),
                   ),
+                  // A stub marks a bucket with nothing in it.
                   backDrawRodData: BackgroundBarChartRodData(
                     show: true,
-                    toY: maxY,
-                    color: AppColors.white.withValues(alpha: 0.08),
+                    toY: maxY * 0.05,
+                    color: AppColors.track,
                   ),
                 ),
               ],

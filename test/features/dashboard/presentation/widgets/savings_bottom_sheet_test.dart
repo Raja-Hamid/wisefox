@@ -51,7 +51,7 @@ void main() {
   Future<void> fillValid(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('savings-category-vehicle')));
     await tester.enterText(fieldTitled('Description'), '  New car  ');
-    await tester.enterText(fieldTitled('Total Amount (Rs.)'), '5000');
+    await tester.enterText(fieldTitled('Total amount (Rs.)'), '5000');
     await tester.pump();
   }
 
@@ -66,7 +66,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(find.text('Add Saving'), findsOneWidget);
+    expect(find.text('New goal'), findsOneWidget);
     expect(find.text('18 Apr 2027'), findsOneWidget);
     await fillValid(tester);
     await save(tester);
@@ -105,7 +105,7 @@ void main() {
   testWidgets('a saved amount above the total is rejected', (tester) async {
     await open(tester);
     await fillValid(tester);
-    await tester.enterText(fieldTitled('Saved Amount (Rs.)'), '6000');
+    await tester.enterText(fieldTitled('Saved amount (Rs.)'), '6000');
     await save(tester);
     expect(
       find.text('Saved amount cannot exceed the total amount'),
@@ -113,7 +113,7 @@ void main() {
     );
     expect(closed, isFalse);
 
-    await tester.enterText(fieldTitled('Saved Amount (Rs.)'), '1500.50');
+    await tester.enterText(fieldTitled('Saved amount (Rs.)'), '1500.50');
     await save(tester);
     expect(result?.savedAmount, 1500.5);
   });
@@ -140,10 +140,10 @@ void main() {
   testWidgets('invalid amounts are rejected', (tester) async {
     await open(tester);
     await fillValid(tester);
-    await tester.enterText(fieldTitled('Total Amount (Rs.)'), '12.345');
+    await tester.enterText(fieldTitled('Total amount (Rs.)'), '12.345');
     await save(tester);
     expect(find.text('Use at most 2 decimal places'), findsOneWidget);
-    await tester.enterText(fieldTitled('Total Amount (Rs.)'), '0');
+    await tester.enterText(fieldTitled('Total amount (Rs.)'), '0');
     await save(tester);
     expect(find.text('Amount must be greater than 0'), findsOneWidget);
     expect(closed, isFalse);
@@ -162,19 +162,19 @@ void main() {
     testWidgets('prefills, shows the saved amount read-only and labels '
         'amounts in the user currency', (tester) async {
       await open(tester, initial: goal, currency: 'USD');
-      expect(find.text('Edit Saving'), findsOneWidget);
-      expect(find.text('Total Amount (\$)'), findsOneWidget);
-      expect(find.text('Saved Amount (\$)'), findsOneWidget);
+      expect(find.text('Edit goal'), findsOneWidget);
+      expect(find.text('Total amount (\$)'), findsOneWidget);
+      expect(find.text('Saved amount (\$)'), findsOneWidget);
       expect(find.textContaining('(Rs.)'), findsNothing);
       final saved = tester.widget<CupertinoTextField>(
-        fieldTitled('Saved Amount (\$)'),
+        fieldTitled('Saved amount (\$)'),
       );
       expect(saved.readOnly, isTrue);
-      expect(saved.controller!.text, '\$1,200');
+      expect(saved.controller!.text, '1,200');
       expect(find.text('15 Jan 2027'), findsOneWidget);
 
       await tester.enterText(fieldTitled('Description'), 'Bigger flat');
-      await tester.enterText(fieldTitled('Total Amount (\$)'), '12000');
+      await tester.enterText(fieldTitled('Total amount (\$)'), '12000');
       await save(tester);
       expect(
         result,
@@ -184,7 +184,7 @@ void main() {
 
     testWidgets('a total below the saved amount is rejected', (tester) async {
       await open(tester, initial: goal);
-      await tester.enterText(fieldTitled('Total Amount (Rs.)'), '1000');
+      await tester.enterText(fieldTitled('Total amount (Rs.)'), '1000');
       await save(tester);
       expect(
         find.text('Total cannot be less than the Rs. 1,200 already saved'),
@@ -208,8 +208,8 @@ void main() {
   ) async {
     await open(tester);
     await fillValid(tester);
-    await tester.enterText(fieldTitled('Total Amount (Rs.)'), '2,500');
-    await tester.enterText(fieldTitled('Saved Amount (Rs.)'), '12,5');
+    await tester.enterText(fieldTitled('Total amount (Rs.)'), '2,500');
+    await tester.enterText(fieldTitled('Saved amount (Rs.)'), '12,5');
     await save(tester);
     expect(find.text('Please enter a valid amount'), findsNothing);
     expect(result?.totalAmount, 2500);
@@ -223,7 +223,7 @@ void main() {
     await save(tester);
     expect(find.text('Amount is required'), findsOneWidget);
     expect(find.text('Description is required'), findsOneWidget);
-    await tester.enterText(fieldTitled('Total Amount (Rs.)'), '1000');
+    await tester.enterText(fieldTitled('Total amount (Rs.)'), '1000');
     await tester.pump();
     expect(find.text('Amount is required'), findsNothing);
     expect(find.text('Description is required'), findsOneWidget);
@@ -231,5 +231,40 @@ void main() {
     await tester.pump();
     expect(find.text('Description is required'), findsNothing);
     expect(closed, isFalse);
+  });
+
+  testWidgets('a failed save on a small screen scrolls to the first error', (
+    tester,
+  ) async {
+    await open(tester);
+    tester.view.physicalSize = const Size(360 * 3, 640 * 3);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpAndSettle();
+    final scroll = find.byKey(const ValueKey('savings-sheet-scroll'));
+    await tester.drag(scroll, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    final category = find.byKey(const ValueKey('savings-category-vehicle'));
+    final top = tester.getRect(scroll).top;
+    expect(tester.getRect(category).top, lessThan(top));
+    await save(tester);
+    expect(tester.getRect(category).top, greaterThanOrEqualTo(top - .5));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a category is announced by its full name and selection', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    await tester.tap(
+      find.byKey(const ValueKey('savings-category-electronicGadget')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Electronic Gadget')),
+      isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+    );
+    semantics.dispose();
   });
 }

@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wisefox/core/common/entities/user_entity.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
 import 'package:wisefox/core/common/widgets/empty_state.dart';
 import 'package:wisefox/app.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
@@ -17,7 +18,9 @@ import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/main_transactions_screen.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/amount_entry.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/transaction_form_sheet.dart';
+import 'package:wisefox/features/dashboard/presentation/widgets/transaction_row.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/transactions_segment.dart';
 
 import '../../../../helpers/pump_app.dart';
@@ -107,11 +110,15 @@ void main() {
     TransactionKind kind = TransactionKind.income,
     ValueNotifier<TransactionKind>? scope,
     bool appFont = false,
+    DateTime Function()? clock,
   }) {
     tester.view.physicalSize = const Size(393 * 3, 873 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    Widget screen = MainTransactionsScreen(clock: () => now, initialKind: kind);
+    Widget screen = MainTransactionsScreen(
+      clock: clock ?? () => now,
+      initialKind: kind,
+    );
     if (scope != null) {
       screen = TransactionsSegmentScope(notifier: scope, child: screen);
     }
@@ -137,6 +144,39 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Picks [period] from the period button's sheet.
+  Future<void> choosePeriod(WidgetTester tester, String period) async {
+    await tapKey(tester, 'transactions-period');
+    expect(find.byType(CupertinoActionSheet), findsOneWidget);
+    await tapKey(tester, 'period-$period');
+    expect(find.byType(CupertinoActionSheet), findsNothing);
+  }
+
+  String periodLabel(WidgetTester tester) =>
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const ValueKey('transactions-period')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data!;
+
+  /// Types [amount] on the form's number pad, replacing what is there.
+  Future<void> typeAmount(WidgetTester tester, String amount) async {
+    await tester.longPress(find.byKey(const ValueKey('keypad-delete')));
+    await tester.pumpAndSettle();
+    for (final c in amount.split('')) {
+      await tester.tap(find.byKey(ValueKey('keypad-${c == '.' ? 'dot' : c}')));
+      await tester.pump();
+    }
+  }
+
+  Finder inForm(String text) => find.descendant(
+    of: find.byType(AmountDisplay),
+    matching: find.text(text),
+  );
+
   Finder field(String key) => find.descendant(
     of: find.byKey(ValueKey(key)),
     matching: find.byType(CupertinoTextField),
@@ -148,7 +188,8 @@ void main() {
       when(() => bloc.state).thenReturn(ready());
       await pump(tester);
 
-      expect(text(tester, 'transactions-count'), '2 incomes · This month');
+      expect(text(tester, 'transactions-count'), '2 incomes');
+      expect(periodLabel(tester), 'This month');
       expect(text(tester, 'transactions-total'), 'Rs. 12,000');
       final newer = find.byKey(const ValueKey('transaction-income-i-new'));
       final older = find.byKey(const ValueKey('transaction-income-i-old'));
@@ -159,11 +200,14 @@ void main() {
         findsNothing,
       );
       expect(
-        tester.getTopLeft(newer).dx,
-        lessThan(tester.getTopLeft(older).dx),
+        tester.getTopLeft(newer).dy,
+        lessThan(tester.getTopLeft(older).dy),
       );
-      expect(find.text('Rs. 2,000'), findsOneWidget);
-      expect(find.text('12 Mar 2026'), findsOneWidget);
+      expect(
+        find.descendant(of: newer, matching: find.text('+2,000')),
+        findsOneWidget,
+      );
+      expect(find.text('Thursday 12 March'), findsOneWidget);
     });
 
     testWidgets('sorts newest first even when the state is not', (
@@ -176,8 +220,8 @@ void main() {
       final newer = find.byKey(const ValueKey('transaction-income-i-new'));
       final older = find.byKey(const ValueKey('transaction-income-i-old'));
       expect(
-        tester.getTopLeft(newer).dx,
-        lessThan(tester.getTopLeft(older).dx),
+        tester.getTopLeft(newer).dy,
+        lessThan(tester.getTopLeft(older).dy),
       );
     });
 
@@ -187,19 +231,22 @@ void main() {
       when(() => bloc.state).thenReturn(ready());
       await pump(tester);
 
-      await tapKey(tester, 'period-lastMonth');
-      expect(text(tester, 'transactions-count'), '1 income · Last month');
+      await choosePeriod(tester, 'lastMonth');
+      expect(text(tester, 'transactions-count'), '1 income');
+      expect(periodLabel(tester), 'Last month');
       expect(text(tester, 'transactions-total'), 'Rs. 500');
 
-      await tapKey(tester, 'period-last3Months');
-      expect(text(tester, 'transactions-count'), '3 incomes · Last 3 months');
+      await choosePeriod(tester, 'last3Months');
+      expect(text(tester, 'transactions-count'), '3 incomes');
+      expect(periodLabel(tester), 'Last 3 months');
       expect(text(tester, 'transactions-total'), 'Rs. 12,500');
 
-      await tapKey(tester, 'period-thisYear');
+      await choosePeriod(tester, 'thisYear');
       expect(text(tester, 'transactions-total'), 'Rs. 12,500');
 
-      await tapKey(tester, 'period-all');
-      expect(text(tester, 'transactions-count'), '4 incomes · All');
+      await choosePeriod(tester, 'all');
+      expect(text(tester, 'transactions-count'), '4 incomes');
+      expect(periodLabel(tester), 'All time');
       expect(text(tester, 'transactions-total'), 'Rs. 12,550');
     });
 
@@ -211,16 +258,143 @@ void main() {
       await tester.tap(find.text('Spendings'));
       await tester.pumpAndSettle();
 
-      expect(text(tester, 'transactions-count'), '1 spending · This month');
-      expect(text(tester, 'transactions-total'), r'-$250');
+      expect(text(tester, 'transactions-count'), '1 spending');
+      expect(periodLabel(tester), 'This month');
+      expect(text(tester, 'transactions-total'), r'$250');
       expect(
         find.byKey(const ValueKey('transaction-spending-s-1')),
         findsOneWidget,
       );
       expect(find.text('Coffee'), findsOneWidget);
 
-      await tapKey(tester, 'period-all');
-      expect(text(tester, 'transactions-total'), r'-$350');
+      await choosePeriod(tester, 'all');
+      expect(text(tester, 'transactions-total'), r'$350');
+    });
+
+    testWidgets('groups a day\'s entries under its name and total', (
+      tester,
+    ) async {
+      SpendingEntity spending(String id, double amount, DateTime date) =>
+          SpendingEntity(
+            id: id,
+            category: SpendingCategory.food,
+            amount: amount,
+            description: 'Item $id',
+            date: date,
+          );
+      when(() => bloc.state).thenReturn(
+        ready(
+          withSpendings: [
+            spending('a', 100, DateTime(2026, 3, 15, 9)),
+            spending('b', 50.5, DateTime(2026, 3, 15)),
+            spending('c', 7, DateTime(2026, 3, 14, 23, 59)),
+            spending('d', 8, DateTime(2025, 12, 28, 12)),
+          ],
+        ),
+      );
+      await pump(tester, kind: TransactionKind.spending);
+      await choosePeriod(tester, 'all');
+
+      final headers =
+          tester
+              .widgetList<TransactionDayHeader>(
+                find.byType(TransactionDayHeader),
+              )
+              .toList();
+      expect(headers.map((h) => h.heading), [
+        'Today',
+        'Yesterday',
+        'Sunday 28 December 2025',
+      ]);
+      expect(headers.map((h) => h.total), [150.5, 7, 8]);
+      expect(find.text('150.50'), findsOneWidget);
+      double top(Finder f) => tester.getTopLeft(f).dy;
+      Finder row(String id) => find.byKey(ValueKey('transaction-spending-$id'));
+      final order = [
+        find.text('Today'),
+        row('a'),
+        row('b'),
+        find.text('Yesterday'),
+        row('c'),
+        find.text('Sunday 28 December 2025'),
+        row('d'),
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(top(order[i]), greaterThan(top(order[i - 1])));
+      }
+    });
+
+    testWidgets('moves on at midnight with no data change', (tester) async {
+      var current = DateTime(2026, 3, 31, 23, 59, 30);
+      when(() => bloc.state).thenReturn(
+        ready(
+          withIncomes: [
+            IncomeEntity(
+              id: 'late',
+              type: IncomeType.salary,
+              amount: 10,
+              date: DateTime(2026, 3, 31, 20),
+            ),
+          ],
+        ),
+      );
+      await pump(tester, clock: () => current);
+      expect(find.text('Today'), findsOneWidget);
+      expect(text(tester, 'transactions-count'), '1 income');
+
+      current = DateTime(2026, 4, 1, 0, 0, 30);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pump();
+      expect(find.text('No incomes this month'), findsOneWidget);
+      await choosePeriod(tester, 'all');
+      expect(find.text('Yesterday'), findsOneWidget);
+    });
+
+    testWidgets('builds only the rows on screen', (tester) async {
+      when(() => bloc.state).thenReturn(
+        ready(
+          withIncomes: [
+            for (var i = 0; i < 3000; i++)
+              IncomeEntity(
+                id: 'i-$i',
+                type: IncomeType.other,
+                amount: 1,
+                date: DateTime(2026, 3, 15 - i ~/ 3, 8),
+              ),
+          ],
+        ),
+      );
+      await pump(tester);
+      await choosePeriod(tester, 'all');
+      expect(text(tester, 'transactions-count'), '3000 incomes');
+      expect(
+        find.byType(TransactionRow, skipOffstage: false).evaluate().length,
+        lessThan(40),
+      );
+    });
+
+    testWidgets('cancelling the period sheet keeps the period', (tester) async {
+      when(() => bloc.state).thenReturn(ready());
+      await pump(tester);
+      await tapKey(tester, 'transactions-period');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(periodLabel(tester), 'This month');
+      expect(text(tester, 'transactions-count'), '2 incomes');
+    });
+
+    testWidgets('a row reads its category, amount, date and description', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      when(() => bloc.state).thenReturn(ready());
+      await pump(tester, kind: TransactionKind.spending);
+      expect(
+        find.bySemanticsLabel('Food, -Rs. 250, 14 Mar 2026, Coffee'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Add spending'), findsOneWidget);
+      semantics.dispose();
     });
 
     testWidgets('an empty period shows an empty state', (tester) async {
@@ -235,7 +409,7 @@ void main() {
       await tester.tap(find.text('Spendings'));
       await tester.pumpAndSettle();
       expect(find.text('No spendings this month'), findsOneWidget);
-      await tapKey(tester, 'period-all');
+      await choosePeriod(tester, 'all');
       expect(find.text('No spendings yet'), findsOneWidget);
       expect(find.byType(EmptyState), findsOneWidget);
     });
@@ -249,6 +423,25 @@ void main() {
       );
       await pump(tester);
       expect(find.byType(ErrorRetry), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      verify(() => bloc.add(const DashboardRefreshed())).called(1);
+    });
+
+    testWidgets('a failed refresh keeps the list and shows Retry', (
+      tester,
+    ) async {
+      when(() => bloc.state).thenReturn(
+        ready().copyWith(
+          status: DashboardStatus.failure,
+          loadError: () => 'Offline',
+        ),
+      );
+      await pump(tester);
+      expect(find.text('Offline'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('transaction-income-i-new')),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Retry'));
       verify(() => bloc.add(const DashboardRefreshed())).called(1);
     });
@@ -285,10 +478,10 @@ void main() {
       await pump(tester, kind: TransactionKind.spending);
       await tester.tap(find.byKey(const ValueKey('transactions-add')));
       await tester.pumpAndSettle();
-      expect(find.text('Add Spending'), findsOneWidget);
+      expect(find.text('Add spending'), findsOneWidget);
 
       await tapKey(tester, 'transaction-category-shopping');
-      await tester.enterText(field('transaction-amount'), '99.99');
+      await typeAmount(tester, '99.99');
       await tester.enterText(field('transaction-description'), 'Shoes');
       await tapKey(tester, 'transaction-save');
 
@@ -306,17 +499,17 @@ void main() {
       ).called(1);
     });
 
-    testWidgets('tapping a card opens it for editing and sends Update', (
+    testWidgets('tapping a row opens it for editing and sends Update', (
       tester,
     ) async {
       when(() => bloc.state).thenReturn(ready());
       await pump(tester);
       await tester.tap(find.byKey(const ValueKey('transaction-income-i-new')));
       await tester.pumpAndSettle();
-      expect(find.text('Edit Income'), findsOneWidget);
-      expect(find.text('2000'), findsOneWidget);
+      expect(find.text('Edit income'), findsOneWidget);
+      expect(inForm('2,000'), findsOneWidget);
 
-      await tester.enterText(field('transaction-amount'), '2500');
+      await typeAmount(tester, '2500');
       await tapKey(tester, 'transaction-save');
       verify(
         () => bloc.add(
@@ -385,8 +578,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
-      expect(find.text('Edit Income'), findsOneWidget);
-      expect(find.text('10000'), findsOneWidget);
+      expect(find.text('Edit income'), findsOneWidget);
+      expect(inForm('10,000'), findsOneWidget);
     });
 
     testWidgets('long-press → Delete income sends DeleteIncomeRequested', (
@@ -409,16 +602,23 @@ void main() {
   });
 
   group('layout', () {
-    void expectTotalAtRightEdge(WidgetTester tester) {
-      final total = find.byKey(const ValueKey('transactions-total'));
-      final row = find.ancestor(of: total, matching: find.byType(Row)).first;
+    /// The total lines up with the title, and the period button with the
+    /// segmented control's right edge.
+    void expectSummaryAligned(WidgetTester tester) {
+      final control = tester.getRect(
+        find.byType(SkySegmentedControl<TransactionKind>),
+      );
       expect(
-        tester.getRect(total).right,
-        moreOrLessEquals(tester.getRect(row).right, epsilon: 0.5),
+        tester.getRect(find.byKey(const ValueKey('transactions-total'))).left,
+        moreOrLessEquals(control.left, epsilon: 0.5),
+      );
+      expect(
+        tester.getRect(find.byKey(const ValueKey('transactions-period'))).right,
+        moreOrLessEquals(control.right, epsilon: 0.5),
       );
     }
 
-    testWidgets('on a small screen the last card scrolls clear of the + '
+    testWidgets('on a small screen the last row scrolls clear of the + '
         'button', (tester) async {
       when(() => bloc.state).thenReturn(
         ready(
@@ -495,10 +695,10 @@ void main() {
       });
     }
 
-    testWidgets('cards fit their text at 130% text size on a small screen', (
+    testWidgets('rows fit their text at 160% text size on a small screen', (
       tester,
     ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       when(() => bloc.state).thenReturn(
         ready(
@@ -525,15 +725,30 @@ void main() {
       );
     });
 
-    testWidgets('the period total is right-aligned', (tester) async {
+    testWidgets('meets the tap target and label guidelines on a small '
+        'screen', (tester) async {
+      final semantics = tester.ensureSemantics();
       when(() => bloc.state).thenReturn(ready());
       await pump(tester);
-      expectTotalAtRightEdge(tester);
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2;
+      await tester.pumpAndSettle();
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      semantics.dispose();
+    });
+
+    testWidgets('the period total and button line up with the control', (
+      tester,
+    ) async {
+      when(() => bloc.state).thenReturn(ready());
+      await pump(tester);
+      expectSummaryAligned(tester);
     });
 
     for (final width in [393.0, 375.0]) {
-      testWidgets('"104 spendings · Last 3 months" is not cut off next to a '
-          '6-digit total at ${width.toInt()} px', (tester) async {
+      testWidgets('"104 spendings" and "Last 3 months" are not cut off next to '
+          'a 6-digit total at ${width.toInt()} px', (tester) async {
         when(() => bloc.state).thenReturn(
           ready(
             withSpendings: [
@@ -551,28 +766,29 @@ void main() {
         await pump(tester, kind: TransactionKind.spending, appFont: true);
         tester.view.physicalSize = Size(width * 3, 873 * 3);
         await tester.pumpAndSettle();
-        await tapKey(tester, 'period-last3Months');
+        await choosePeriod(tester, 'last3Months');
 
-        expect(
-          text(tester, 'transactions-count'),
-          '104 spendings · Last 3 months',
-        );
-        expect(text(tester, 'transactions-total'), '-Rs. 189,436');
-        final label = tester.renderObject<RenderParagraph>(
+        expect(text(tester, 'transactions-count'), '104 spendings');
+        expect(periodLabel(tester), 'Last 3 months');
+        expect(text(tester, 'transactions-total'), 'Rs. 189,436');
+        for (final finder in [
           find.byKey(const ValueKey('transactions-count')),
-        );
-        expect(label.didExceedMaxLines, isFalse);
-        expectTotalAtRightEdge(tester);
+          find.text('Last 3 months'),
+        ]) {
+          final label = tester.renderObject<RenderParagraph>(finder);
+          expect(label.didExceedMaxLines, isFalse);
+        }
+        expectSummaryAligned(tester);
       });
     }
 
-    testWidgets('a short total (Rs. 0) is right-aligned too', (tester) async {
+    testWidgets('a short total (Rs. 0) lines up too', (tester) async {
       when(
         () => bloc.state,
       ).thenReturn(ready(withIncomes: const [], withSpendings: const []));
       await pump(tester);
       expect(text(tester, 'transactions-total'), 'Rs. 0');
-      expectTotalAtRightEdge(tester);
+      expectSummaryAligned(tester);
     });
   });
 }

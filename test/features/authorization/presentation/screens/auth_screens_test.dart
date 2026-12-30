@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
 import 'package:wisefox/core/config/features.dart';
 import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/features/authorization/domain/entities/sign_up_result.dart';
@@ -70,11 +71,14 @@ void main() {
       scrollable:
           find
               .descendant(
-                of: find.byType(ListView),
+                of: find.byType(CustomScrollView),
                 matching: find.byType(Scrollable),
               )
               .first,
     );
+    // It stops as soon as an edge shows; bring the middle in too.
+    await tester.ensureVisible(finder);
+    await tester.pump();
     await tester.tap(finder);
   }
 
@@ -132,6 +136,75 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  group('on a small phone', () {
+    const email = 'a@b.co';
+    // Each screen with its last field and the button after it.
+    const screens = <String, (Widget, String, String)>{
+      'sign in': (SignInScreen(), 'Password', 'Sign in'),
+      'sign up': (SignUpScreen(), 'Confirm password', 'Create account'),
+      'reset password': (ResetPasswordScreen(), 'Email', 'Send code'),
+      'verify code': (
+        VerifyResetCodeScreen(email: email),
+        'Confirm password',
+        'Reset password',
+      ),
+    };
+
+    Future<void> pumpSmall(WidgetTester tester, Widget screen) async {
+      await pump(tester, screen);
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2;
+      tester.view.padding = const FakeViewPadding(top: 48, bottom: 32);
+      await tester.pumpAndSettle();
+    }
+
+    for (final MapEntry(key: name, value: (screen, last, button))
+        in screens.entries) {
+      for (final scale in [1.0, 1.6]) {
+        testWidgets('$name keeps the field and its button above the keyboard '
+            'at text scale $scale', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearAllTestValues);
+          await pumpSmall(tester, screen);
+          await tester.ensureVisible(fieldWithHint(last));
+          await tester.showKeyboard(fieldWithHint(last));
+          const keyboard = 280.0;
+          tester.view.viewInsets = const FakeViewPadding(bottom: keyboard * 2);
+          await tester.pumpAndSettle();
+          expect(
+            tester.getRect(fieldWithHint(last)).top,
+            greaterThanOrEqualTo(24),
+          );
+          expect(
+            tester
+                .getRect(
+                  find.ancestor(
+                    of: find.text(button),
+                    matching: find.byType(AuroraButton),
+                  ),
+                )
+                .bottom,
+            lessThanOrEqualTo(640 - keyboard),
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('fields scrolled out of view are still validated', (
+      tester,
+    ) async {
+      await pumpSmall(tester, const SignUpScreen());
+      await tapInForm(tester, find.text('Create account'));
+      await tester.pump();
+      expect(
+        find.text('Name is required', skipOffstage: false),
+        findsNWidgets(2),
+      );
+      verifyNever(() => auth.add(any()));
+    });
+  });
+
   group('ResetPasswordScreen', () {
     testWidgets('sends the code, then opens the code step for that email', (
       tester,
@@ -139,7 +212,7 @@ void main() {
       await pumpOnTop(tester, const ResetPasswordScreen());
 
       await tester.enterText(find.byType(CupertinoTextField), ' a@b.co ');
-      await tester.tap(find.text('Send Code'));
+      await tester.tap(find.text('Send code'));
       await tester.pump();
       verify(
         () => auth.add(const PasswordResetRequested(email: 'a@b.co')),
@@ -149,7 +222,7 @@ void main() {
         tester,
         const AuthState(pending: AuthOperation.requestPasswordReset),
       );
-      expect(find.text('Sending Code'), findsOneWidget);
+      expect(find.text('Sending code'), findsOneWidget);
       await emit(
         tester,
         result(
@@ -175,7 +248,7 @@ void main() {
     testWidgets('an invalid email is not sent', (tester) async {
       await pump(tester, const ResetPasswordScreen());
       await tester.enterText(find.byType(CupertinoTextField), 'nope');
-      await tester.tap(find.text('Send Code'));
+      await tester.tap(find.text('Send code'));
       await tester.pump();
       expect(find.text('Please enter a valid email address'), findsOneWidget);
       verifyNever(() => auth.add(any()));
@@ -186,7 +259,7 @@ void main() {
     ) async {
       await pumpOnTop(tester, const ResetPasswordScreen());
       await tester.enterText(find.byType(CupertinoTextField), 'a@b.co');
-      await tester.tap(find.text('Send Code'));
+      await tester.tap(find.text('Send code'));
       await emit(
         tester,
         result(
@@ -252,12 +325,12 @@ void main() {
       String? confirm,
     }) async {
       await tester.enterText(fieldWithHint('Code'), code);
-      await tester.enterText(fieldWithHint('New Password'), password);
+      await tester.enterText(fieldWithHint('New password'), password);
       await tester.enterText(
-        fieldWithHint('Confirm Password'),
+        fieldWithHint('Confirm password'),
         confirm ?? password,
       );
-      await tapInForm(tester, find.text('Reset Password'));
+      await tapInForm(tester, find.text('Reset password'));
       await tester.pump();
     }
 
@@ -280,15 +353,15 @@ void main() {
     testWidgets('new password fields are obscured, with autofill hints and '
         'a working toggle', (tester) async {
       await pump(tester, const VerifyResetCodeScreen(email: email));
-      for (final hint in ['New Password', 'Confirm Password']) {
+      for (final hint in ['New password', 'Confirm password']) {
         final field = textFieldOf(tester, hint);
         expect(field.obscureText, isTrue, reason: hint);
         expect(field.autofillHints, contains(AutofillHints.newPassword));
       }
       await tester.tap(find.byKey(const ValueKey('obscure-toggle')).first);
       await tester.pump();
-      expect(textFieldOf(tester, 'New Password').obscureText, isFalse);
-      expect(textFieldOf(tester, 'Confirm Password').obscureText, isTrue);
+      expect(textFieldOf(tester, 'New password').obscureText, isFalse);
+      expect(textFieldOf(tester, 'Confirm password').obscureText, isTrue);
     });
 
     testWidgets('submits code and new password; success ends recovery '
@@ -306,7 +379,7 @@ void main() {
       ).called(1);
 
       await emit(tester, const AuthState(pending: AuthOperation.resetPassword));
-      expect(find.text('Resetting Password'), findsOneWidget);
+      expect(find.text('Resetting password'), findsOneWidget);
       await emit(
         tester,
         result(
@@ -333,7 +406,7 @@ void main() {
       verifyNever(() => auth.add(any()));
 
       await tester.enterText(fieldWithHint('Code'), '');
-      await tapInForm(tester, find.text('Reset Password'));
+      await tapInForm(tester, find.text('Reset password'));
       await tester.pump();
       expect(find.text('Enter the code from the email'), findsOneWidget);
       verifyNever(() => auth.add(any()));
@@ -390,7 +463,7 @@ void main() {
         tester,
         const AuthState(pending: AuthOperation.requestPasswordReset),
       );
-      expect(find.text('Sending Code'), findsOneWidget);
+      expect(find.text('Sending code'), findsOneWidget);
       await emit(
         tester,
         result(
@@ -443,7 +516,7 @@ void main() {
         tester,
         const AuthState(pending: AuthOperation.requestPasswordReset),
       );
-      expect(find.text('Sending Code'), findsNothing);
+      expect(find.text('Sending code'), findsNothing);
       await emit(
         tester,
         result(
@@ -515,23 +588,23 @@ void main() {
     testWidgets('needsEmailConfirmation shows "Check your inbox" with the '
         'email, never the user id', (tester) async {
       await pumpOnTop(tester, const SignUpScreen());
-      await tester.enterText(fieldWithHint('First Name'), 'Ada');
-      await tester.enterText(fieldWithHint('Last Name'), 'Lovelace');
+      await tester.enterText(fieldWithHint('First name'), 'Ada');
+      await tester.enterText(fieldWithHint('Last name'), 'Lovelace');
       await tester.enterText(fieldWithHint('Email'), 'ada@b.co');
       await tester.enterText(fieldWithHint('Password'), 'password123');
-      await tester.enterText(fieldWithHint('Confirm Password'), 'password123');
+      await tester.enterText(fieldWithHint('Confirm password'), 'password123');
       await tester.scrollUntilVisible(
-        find.text('Sign Up'),
+        find.text('Create account'),
         100,
         scrollable:
             find
                 .descendant(
-                  of: find.byType(ListView),
+                  of: find.byType(CustomScrollView),
                   matching: find.byType(Scrollable),
                 )
                 .first,
       );
-      await tester.tap(find.text('Sign Up'));
+      await tester.tap(find.text('Create account'));
       await tester.pump();
       verify(() => auth.add(any(that: isA<SignUpRequested>()))).called(1);
 
@@ -591,18 +664,18 @@ void main() {
       tester,
     ) async {
       await pump(tester, const SignUpScreen());
-      for (final hint in ['First Name', 'Last Name']) {
+      for (final hint in ['First name', 'Last name']) {
         final field = roundedOf(tester, hint);
         expect(field.icon, isNull, reason: hint);
         expect(field.prefixIcon, CupertinoIcons.person, reason: hint);
       }
       expect(find.byIcon(CupertinoIcons.person), findsNWidgets(2));
       expect(
-        textFieldOf(tester, 'First Name').autofillHints,
+        textFieldOf(tester, 'First name').autofillHints,
         contains(AutofillHints.givenName),
       );
       expect(
-        textFieldOf(tester, 'Last Name').autofillHints,
+        textFieldOf(tester, 'Last name').autofillHints,
         contains(AutofillHints.familyName),
       );
       expect(
@@ -614,7 +687,7 @@ void main() {
     testWidgets('password fields are obscured with a toggle and new-password '
         'autofill', (tester) async {
       await pump(tester, const SignUpScreen());
-      for (final hint in ['Password', 'Confirm Password']) {
+      for (final hint in ['Password', 'Confirm password']) {
         final field = textFieldOf(tester, hint);
         expect(field.obscureText, isTrue, reason: hint);
         expect(field.autofillHints, contains(AutofillHints.newPassword));
@@ -624,7 +697,7 @@ void main() {
       await tester.ensureVisible(toggles.last);
       await tester.tap(toggles.last);
       await tester.pump();
-      expect(textFieldOf(tester, 'Confirm Password').obscureText, isFalse);
+      expect(textFieldOf(tester, 'Confirm password').obscureText, isFalse);
       expect(textFieldOf(tester, 'Password').obscureText, isTrue);
     });
 
@@ -642,7 +715,7 @@ void main() {
     ) async {
       await pump(tester, const SignInScreen());
       await emit(tester, const AuthState(pending: AuthOperation.signIn));
-      expect(find.text('Signing In'), findsOneWidget);
+      expect(find.text('Signing in'), findsOneWidget);
       await emit(
         tester,
         result(1, AuthOperation.signIn, AuthActionKind.success, 'Signed in'),
@@ -675,6 +748,17 @@ void main() {
       await tester.pump();
       expect(textFieldOf(tester, 'Password').obscureText, isFalse);
       expect(find.textContaining('Or sign in with'), findsNothing);
+    });
+
+    testWidgets('the links open Sign up and come back', (tester) async {
+      await pump(tester, const SignInScreen());
+      await tester.tap(find.byKey(const ValueKey('sign-up-link')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SignUpScreen), findsOneWidget);
+      await tapInForm(tester, find.byKey(const ValueKey('sign-in-link')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SignUpScreen), findsNothing);
+      expect(find.byType(SignInScreen), findsOneWidget);
     });
 
     testWidgets('Forgot password opens the reset screen', (tester) async {

@@ -8,6 +8,7 @@ import 'package:wisefox/core/utilities/formatters.dart';
 import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
 import 'package:wisefox/features/dashboard/domain/services/finance_aggregator.dart';
+import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/expense_chart.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/incomes_chart.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/monthly_rate_card.dart';
@@ -15,6 +16,20 @@ import 'package:wisefox/features/dashboard/presentation/widgets/spending_breakdo
 import 'package:wisefox/features/dashboard/presentation/widgets/stats_card.dart';
 
 import '../../../../helpers/pump_app.dart';
+
+/// What a screen reader gets for the only [ChangeText] on screen.
+String spokenChange(WidgetTester tester) =>
+    tester
+        .widget<Semantics>(
+          find
+              .descendant(
+                of: find.byType(ChangeText),
+                matching: find.byType(Semantics),
+              )
+              .first,
+        )
+        .properties
+        .label!;
 
 void main() {
   /// Pumps [child] in a scrolling column on a phone-sized surface, so any
@@ -106,7 +121,9 @@ void main() {
       expect(textOf(tester, 'expense-chart-total'), r'$0');
     });
 
-    testWidgets('the highlighted bar is green', (tester) async {
+    testWidgets('the highlighted bar has the lights, the others are pale', (
+      tester,
+    ) async {
       final week = StatsPeriod.containing(
         StatsPeriodKind.week,
         DateTime(2026, 10, 18),
@@ -127,10 +144,14 @@ void main() {
                 .widget<BarChart>(find.byKey(const ValueKey('expense-chart')))
                 .data
                 .barGroups)
-          g.barRods.single.color,
+          g.barRods.single,
       ];
-      expect(rods.last, AppColors.lightGreen);
-      expect(rods.first, AppColors.white);
+      expect(rods.last.gradient?.colors, [
+        AppColors.chartLilac,
+        AppColors.indigo,
+      ]);
+      expect(rods.first.gradient, isNull);
+      expect(rods.first.color, AppColors.barIdle);
     });
 
     testWidgets('has no period picker of its own', (tester) async {
@@ -231,7 +252,7 @@ void main() {
       expect(find.byType(SourceShareRow), findsNWidgets(3));
       // The rest's amount and share, so the rows add up to the total:
       // 700 + 600 of 4,000.
-      expect(textOf(tester, 'incomes-more'), '+2 more · Rs. 1,300 (32.5%)');
+      expect(textOf(tester, 'incomes-more'), '+2 more, Rs. 1,300 (32.5%)');
       expect(textOf(tester, 'incomes-total'), 'Rs. 4,000');
     });
 
@@ -319,7 +340,7 @@ void main() {
         find.byKey(const ValueKey('spending-donut')),
       );
       expect(donut.data.sections, hasLength(3));
-      expect(textOf(tester, 'breakdown-total'), 'Rs. 300');
+      expect(textOf(tester, 'breakdown-total'), '300');
     });
 
     testWidgets('legend names get all the room the amounts leave', (
@@ -343,22 +364,63 @@ void main() {
       await pump(
         tester,
         SpendingBreakdownCard(shares: shares, currency: 'PKR'),
-        // Wide enough for "Entertainment" next to "Rs. 6" (at the test
-        // font's width), but not in half the row, where an even
-        // Expanded/Flexible split would put it.
-        width: 520,
+        // Wide enough for "Entertainment" beside the donut (at the test
+        // font's width), but not if the amount shared its line.
+        width: 560,
       );
       final name = tester.renderObject<RenderParagraph>(
         find.text('Entertainment'),
       );
       expect(name.didExceedMaxLines, isFalse);
-      // The amounts line up on the right, next to the percent column.
-      final rights = [
-        for (final c in ['entertainment', 'transportation', 'food'])
-          tester.getRect(find.byKey(ValueKey('category-amount-$c'))).right,
-      ];
-      expect(rights[1], moreOrLessEquals(rights[0], epsilon: 0.5));
-      expect(rights[2], moreOrLessEquals(rights[0], epsilon: 0.5));
+      // The amounts line up under the names, the percents on the right.
+      double leftOf(String key) =>
+          tester.getRect(find.byKey(ValueKey(key))).left;
+      double rightOf(String key) =>
+          tester.getRect(find.byKey(ValueKey(key))).right;
+      final nameLeft = tester.getRect(find.text('Entertainment')).left;
+      final percentRight = rightOf('category-percent-entertainment');
+      for (final c in ['entertainment', 'transportation', 'food']) {
+        expect(
+          leftOf('category-amount-$c'),
+          moreOrLessEquals(nameLeft, epsilon: 0.5),
+        );
+        expect(
+          rightOf('category-percent-$c'),
+          moreOrLessEquals(percentRight, epsilon: 0.5),
+        );
+      }
+    });
+
+    testWidgets('every category and source has its own chart colour', (
+      tester,
+    ) async {
+      expect({
+        for (final c in SpendingCategory.values) c.tint.chart,
+      }, hasLength(SpendingCategory.values.length));
+      expect({
+        for (final t in IncomeType.values) t.tint.chart,
+      }, hasLength(IncomeType.values.length));
+      final shares = spendingByCategory([
+        for (final c in SpendingCategory.values)
+          SpendingEntity(
+            id: c.name,
+            category: c,
+            description: 'x',
+            amount: 100,
+            date: DateTime(2026, 10, 3),
+          ),
+      ], month);
+      await pump(
+        tester,
+        SpendingBreakdownCard(shares: shares, currency: 'PKR'),
+      );
+      final donut = tester.widget<PieChart>(
+        find.byKey(const ValueKey('spending-donut')),
+      );
+      expect(
+        [for (final section in donut.data.sections) section.color],
+        [for (final share in shares) share.category.tint.chart],
+      );
     });
 
     testWidgets('an empty period shows no donut', (tester) async {
@@ -399,14 +461,15 @@ void main() {
       );
       expect(textOf(tester, 'rate-previous'), 'Previous month: Rs. 500');
       final change = changeText(tester);
-      expect(change.data, '▲ +20% vs previous month');
-      expect(change.style?.color, statsBadColor);
+      expect(change.data, '20%');
+      expect(spokenChange(tester), 'Up 20% vs previous month');
+      expect(change.style?.color, AppColors.danger);
       expect(find.textContaining('expended'), findsNothing);
-      // Expense amounts are white; green is kept for good changes.
+      // Expense amounts are plain ink; green is kept for good changes.
       final value = tester.widget<Text>(
         find.byKey(const ValueKey('rate-value')),
       );
-      expect(value.style?.color, AppColors.white);
+      expect(value.style?.color, AppColors.ink);
     });
 
     testWidgets('a neutral change has no good/bad colour', (tester) async {
@@ -424,8 +487,9 @@ void main() {
         ),
       );
       final change = changeText(tester);
-      expect(change.data, '▲ +55.3% vs previous month');
-      expect(change.style?.color, AppColors.offWhite);
+      expect(change.data, '55.3%');
+      expect(spokenChange(tester), 'Up 55.3% vs previous month');
+      expect(change.style?.color, AppColors.muted);
     });
 
     testWidgets('no previous value hides the change', (tester) async {
@@ -462,12 +526,12 @@ void main() {
       expect(textOf(tester, 'rate-previous'), '1 - 18 Sep 2026: Rs. 500');
       expect(find.byKey(const ValueKey('rate-change')), findsNothing);
       expect(find.textContaining('to compare'), findsNothing);
-      // The "–" placeholder is small and grey, not a big green bar.
+      // The "–" placeholder is grey, not coloured like a figure.
       final value = tester.widget<Text>(
         find.byKey(const ValueKey('rate-value')),
       );
       expect(value.data, '–');
-      expect(value.style?.color, AppColors.offWhite);
+      expect(value.style?.color, AppColors.muted);
     });
   });
 
@@ -488,8 +552,39 @@ void main() {
           against: Comparison(label: '1 - 18 Sep 2026', isRange: true),
         ),
       );
-      expect(text.data, '▼ -12% vs 1 - 18 Sep 2026');
-      expect(text.style?.color, AppColors.lightGreen);
+      expect(text.data, '12%');
+      expect(find.byIcon(CupertinoIcons.arrowtriangle_down_fill), findsOne);
+      expect(spokenChange(tester), 'Down 12% vs 1 - 18 Sep 2026');
+      expect(text.style?.color, AppColors.incomeText);
+    });
+
+    testWidgets('uses the light colours on the sky', (tester) async {
+      Future<Color?> colorOf(double? change) async =>
+          (await render(
+            tester,
+            ChangeText(
+              change: change,
+              against: const Comparison(label: 'previous month'),
+              onSky: true,
+            ),
+          )).style?.color;
+      expect(await colorOf(5), AppColors.auroraGreen);
+      expect(await colorOf(-5), AppColors.dangerOnSky);
+      expect(await colorOf(0), AppColors.haze);
+      expect(await colorOf(null), AppColors.haze);
+    });
+
+    testWidgets('no change has no triangle', (tester) async {
+      final text = await render(
+        tester,
+        const ChangeText(
+          change: 0,
+          against: Comparison(label: 'previous month'),
+        ),
+      );
+      expect(text.data, '0%');
+      expect(find.byType(Icon), findsNothing);
+      expect(spokenChange(tester), 'No change vs previous month');
     });
 
     testWidgets('says what is missing when there is no change', (tester) async {
@@ -501,7 +596,11 @@ void main() {
           against: Comparison(label: 'previous month'),
         ),
       );
-      expect(text.data, 'No income in the previous month to compare with');
+      expect(text.data, '–');
+      expect(
+        spokenChange(tester),
+        'No income in the previous month to compare with',
+      );
     });
 
     testWidgets('prints an amount through format', (tester) async {
@@ -510,11 +609,12 @@ void main() {
         ChangeText(
           change: 56284,
           against: const Comparison(label: 'previous week'),
-          format: (v) => formatMoney(v, currency: 'PKR', signed: true),
+          format: (v) => formatMoney(v, currency: 'PKR'),
         ),
       );
-      expect(text.data, '▲ +Rs. 56,284 vs previous week');
-      expect(text.style?.color, AppColors.lightGreen);
+      expect(text.data, 'Rs. 56,284');
+      expect(spokenChange(tester), 'Up Rs. 56,284 vs previous week');
+      expect(text.style?.color, AppColors.incomeText);
     });
   });
 

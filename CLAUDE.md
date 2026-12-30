@@ -109,17 +109,21 @@ supabase db lint
 - All statistics maths is in `dashboard/domain/services/finance_aggregator.dart`, as plain functions over the `DashboardBloc` lists. Home's week chart uses the same buckets as the Statistics Week view, so their totals must match.
 - Build period edges with `DateTime(y, m, d)`, never by adding a `Duration` (DST). Weeks start on Monday; `start` is inclusive, `end` exclusive.
 - A running period is compared only with the same stretch of the previous one; pass `now:` to `summarize`. Net change is an amount, never a percent.
-- Anything that depends on the current time belongs in a `MinuteTicker` (in `home_screen.dart`). Transactions and Savings don't have one yet, so they don't roll over at midnight.
+- Anything that depends on the current time belongs in a `MinuteTicker` (in `home_screen.dart`).
 
 ## UI conventions
 
-- Cupertino widgets from `package:cupertino_ui/cupertino_ui.dart`; `package:flutter/cupertino.dart` and `material.dart` are deprecated and fail `flutter analyze`. Import `package:material_ui/material_ui.dart` only for things like `Colors` or `LinearProgressIndicator`. The theme (`lib/app.dart`) sets only the font, separately for body, button and navigation bar text, so give every `CupertinoButton` a brand colour (it falls back to system blue).
+- Cupertino widgets from `package:cupertino_ui/cupertino_ui.dart`; `package:flutter/cupertino.dart` and `material.dart` are deprecated and fail `flutter analyze`. The theme (`lib/app.dart`) sets the brand colour and the font, separately for body, button, tab label and navigation bar text. Dialogs and action sheets ignore that font: style their text with `DialogHelpers.titleStyle`, `messageStyle` and `actionStyle`.
+- The design is called Aurora: a night sky at the top of every screen, content on the snow below. Build screens from `AuroraPage` (header, slivers, optional fox and floating button; it handles the status bar, so no `SafeArea`; a pushed screen's Back row or a tab's title row goes in `titleBar`, which stays pinned; give `titleBarHeight` when it has a second row. The page keeps scrolled-to content clear of it), sheets from `showAuroraSheet` and `AuroraSheet`, and the parts in `aurora_buttons.dart` and `aurora_content.dart`, all in `lib/core/common/widgets/`. One lilac `AuroraButton` per screen is the main action. Glass is for controls only, from `glass.dart`: `SkyGlass` and `SkyIconButton` on the sky don't blur, while the tab bar, the title strip and `AddFab` blur what scrolls under them with `glassFilter`. Cards, rows, charts, sheets and the keypad stay solid. A `BackdropFilter` inside an `Opacity` can't see the page, so fade it through its colours. No other gradients or shadows, and visible copy is in sentence case.
+- The tab bar is `GlassTabBar`, a floating glass capsule that pages scroll under. Inside a tab, `MediaQuery.paddingOf(context).bottom` includes it: end every scrolling page with that padding, and use `AuroraFill` for empty, error and loading states. Tests tap tabs by key (`tab-0` to `tab-3`).
+- Put opacity in a gradient's colours, not in a `ColorFilter`, when the stroke is also blurred: Impeller ignores the filter, so devices draw it at full strength while test renders look right. Check sky colours and contrast on a simulator.
+- Money sheets use `AmountDisplay` and `AmountKeypad` (`amount_entry.dart`), not a text field; the pad hides while the system keyboard is open.
 - Size with flutter_screenutil against 393x873: `.w`/`.h` for sizes, `.r` for radius, padding and squares, `.sp` for fonts. Wrap amounts in `FittedBox(fit: BoxFit.scaleDown)` or ellipsize them.
-- Colours go in `AppColors`, with no `Color(0x...)` elsewhere in `lib/`. Use `linkPurple`, not `purple`, for text links on light backgrounds.
+- Colours go in `AppColors`, with no `Color(0x...)` elsewhere in `lib/`. `auroraGreen` and `lilac` are too light for text on `snow` (use `incomeText` and `link`), and secondary text is `haze` on the sky and `muted` on the snow. Category colours come from `CategoryTint` (`category_icons.dart`).
 - Bundled font weights are 400 to 800. Use w800 for the heaviest headings, never `FontWeight.bold`.
 - Tap targets are at least an unscaled 44 px, and icon-only buttons need a `semanticLabel`. `Semantics(excludeSemantics: true)` around a tappable widget must declare `onTap` (and `onLongPress`). Add new screens and sheets to `test/accessibility_test.dart`; it covers ready states and the tabs' failed first load, not loading or empty states.
 - Reference assets through `AppAssets`, adding the file and its constant together, or `asset_paths_test` fails.
-- Format with `formatMoney`, `shortDate` and `relativeTime` (`formatters.dart`). A new currency needs entries in both `currencySymbols` and `currencyNames`.
+- Large totals show the currency (`formatMoney`); rows and small figures use `plainAmount` with the full amount as their semantics label. Format dates with `shortDate` and `relativeTime` (`formatters.dart`). A new currency needs entries in both `currencySymbols` and `currencyNames`.
 - `CustomTextField` (profile/dashboard) and `RoundedTextField` (auth) must sit in a `Form`; setting `controller.text` is enough to prefill them. Use `Validators`, and never `.trim()` a password.
 - Money fields use `DecimalAmountFormatter`; compare money caps in whole cents.
 - Form sheets pop the entry and never dispatch; the calling screen sends the event. Put the keyboard inset on the sheet's outer padding, not inside the scroll view.
@@ -132,6 +136,7 @@ supabase db lint
 - `tester.pumpApp(...)` (`test/helpers/pump_app.dart`) sets up ScreenUtil and `CupertinoApp`; `test/helpers/live_supabase.dart` has the live-client helpers. `bloc_test` and `mocktail` are available.
 - A visible spinner never settles: use `pump(Duration)`, or `pumpUntil` and `tapWhenSteady` (`integration_test/helpers.dart`) on a device.
 - The tab screens take a `clock:` that fixes "now", but the `.route`/`.show` helpers of `SavingDetailScreen`, `SavingsBottomSheet` and `ContributionSheet` don't pass one; build those widgets directly.
+- Type amounts in widget and device tests by tapping `keypad-*` keys (`typeAmount` in `integration_test/helpers.dart`); `enterText` can't reach them. Enter the amount before the description or note.
 - Widgets carry `ValueKey`s (`home-*`, `transaction-*`, `stats-*`, `saving-*`, `settings-*`); grep the screen before writing a finder.
 - Charts draw on a canvas: read `tester.widget<BarChart>(...).data.barGroups`, and scope finders to `StatisticsScreen`, since Home's chart shares the key offstage.
 - Tests that show Settings must call `PackageInfo.setMockInitialValues`.
@@ -139,5 +144,6 @@ supabase db lint
 ## Platform
 
 - Android release builds are still signed with the debug key.
+- The app draws behind Android's navigation bar (`SystemUiMode.edgeToEdge` in `main.dart`), so anything at the bottom of a screen or sheet needs `MediaQuery` bottom padding. `AuroraPage.overlayStyle` sets the bar's colours; use it for new full-screen pages.
 - Mirror any change to `values-v31/styles.xml` in `values-night-v31/styles.xml`.
 - Portrait lock is set in `main.dart`, `AndroidManifest.xml` and `Info.plist`; it is best effort on iPad and large-screen Android, neither of which was tested.

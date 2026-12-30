@@ -1,17 +1,16 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:wisefox/core/common/widgets/aurora_content.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
 import 'package:wisefox/core/common/widgets/empty_state.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/core/utilities/app_assets.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
-import 'package:wisefox/features/dashboard/domain/entities/income_entity.dart';
 import 'package:wisefox/features/dashboard/domain/entities/spending_entity.dart';
 import 'package:wisefox/features/dashboard/domain/services/finance_aggregator.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart';
@@ -20,8 +19,6 @@ import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dar
 import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/expense_chart.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/statistics_period_scope.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/gradient_card.dart';
-import 'package:wisefox/features/dashboard/presentation/widgets/income_card_preview.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/transactions_segment.dart';
 import 'package:wisefox/features/profile/presentation/screens/profile_screen.dart';
 import 'package:wisefox/features/profile/presentation/utils/avatar_url.dart';
@@ -41,9 +38,6 @@ String greetingFor(DateTime now) {
   if (h >= 17 && h < 21) return 'Good evening';
   return 'Good night';
 }
-
-/// Daytime (sun icon) is 6:00-17:59; the moon shows otherwise.
-bool isDaytime(DateTime now) => now.hour >= 6 && now.hour < 18;
 
 class HomeScreen extends StatelessWidget {
   /// Source of "now" for the greeting, "This month" totals and relative
@@ -67,94 +61,75 @@ class HomeScreen extends StatelessWidget {
                   (current.status == DashboardStatus.failure) ||
               previous.loadError != current.loadError,
       builder: (context, state) {
-        if (!state.hasData) {
-          return CupertinoPageScaffold(
-            backgroundColor: AppColors.eggWhite,
-            child:
-                state.status == DashboardStatus.failure
-                    ? ErrorRetry(
-                      message: state.loadError ?? "Couldn't load your data.",
-                      onRetry: () => _retry(context),
-                    )
-                    : const Center(child: CupertinoActivityIndicator()),
-          );
-        }
-        // SafeArea keeps scrolled content out from under the transparent
-        // status bar (it clips there instead of drawing over the clock).
-        return CupertinoPageScaffold(
-          backgroundColor: AppColors.eggWhite,
-          child: SafeArea(
-            bottom: false,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              slivers: [
-                CupertinoSliverRefreshControl(
-                  onRefresh: () => _refresh(context),
+        final failed = state.status == DashboardStatus.failure;
+        return AuroraPage(
+          fox: true,
+          onRefresh: () => _refresh(context),
+          header:
+              state.hasData
+                  ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Header(now: _now),
+                      SizedBox(height: 26.h),
+                      _Balance(now: _now),
+                      // Room for the fox under the figures.
+                      SizedBox(height: _foxBelow(context) ? 72.r : 44.r),
+                    ],
+                  )
+                  : SizedBox(height: 250.h),
+          slivers: [
+            if (!state.hasData)
+              AuroraFill(
+                child:
+                    failed
+                        ? ErrorRetry(
+                          message:
+                              state.loadError ?? "Couldn't load your data.",
+                          onRetry: () => _retry(context),
+                        )
+                        : const Center(child: CupertinoActivityIndicator()),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  24.w,
+                  4.h,
+                  24.w,
+                  MediaQuery.paddingOf(context).bottom + 24.h,
                 ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    // The SafeArea already clears the status bar.
-                    padding: EdgeInsets.fromLTRB(
-                      20.w,
-                      12.h,
-                      20.w,
-                      (kToolbarHeight * 0.75).h,
+                sliver: SliverList.list(
+                  children: [
+                    if (failed)
+                      ErrorRetry(
+                        message:
+                            state.loadError ?? "Couldn't refresh your data.",
+                        onRetry: () => _retry(context),
+                      ),
+                    SectionHeader(
+                      'This week',
+                      actionLabel: 'See all',
+                      actionKey: const ValueKey('home-chart-see-all'),
+                      onAction:
+                          () => showStatistics(context, StatsPeriodKind.week),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (state.status == DashboardStatus.failure)
-                          Padding(
-                            padding: EdgeInsets.only(bottom: 10.h),
-                            child: ErrorRetry(
-                              message:
-                                  state.loadError ??
-                                  "Couldn't refresh your data.",
-                              onRetry: () => _retry(context),
-                            ),
+                    _WeekChart(now: _now),
+                    SizedBox(height: 18.h),
+                    SectionHeader(
+                      'Recent spendings',
+                      actionLabel: 'See all',
+                      actionKey: const ValueKey('home-spendings-see-all'),
+                      onAction:
+                          () => showTransactions(
+                            context,
+                            TransactionKind.spending,
                           ),
-                        _Header(now: _now),
-                        SizedBox(height: 10.h),
-                        _BalanceCard(now: _now),
-                        SizedBox(height: 10.h),
-                        _SectionTitle(
-                          title: 'Your incomes',
-                          onSeeAll:
-                              () => showTransactions(
-                                context,
-                                TransactionKind.income,
-                              ),
-                        ),
-                        _IncomeCarousel(now: _now),
-                        SizedBox(height: 10.h),
-                        _SectionTitle(
-                          title: 'Recent spendings',
-                          seeAllKey: const ValueKey('home-spendings-see-all'),
-                          onSeeAll:
-                              () => showTransactions(
-                                context,
-                                TransactionKind.spending,
-                              ),
-                        ),
-                        _RecentSpendings(now: _now),
-                        SizedBox(height: 10.h),
-                        _SectionTitle(
-                          title: 'Your expense chart',
-                          seeAllKey: const ValueKey('home-chart-see-all'),
-                          onSeeAll:
-                              () =>
-                                  showStatistics(context, StatsPeriodKind.week),
-                        ),
-                        _WeekChart(now: _now),
-                      ],
                     ),
-                  ),
+                    _RecentSpendings(now: _now),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+          ],
         );
       },
     );
@@ -177,8 +152,8 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// Avatar, name and time-of-day greeting. Tapping the avatar or name opens
-/// Profile inside the Home tab's navigator.
+/// Time-of-day greeting, name and avatar. Tapping it opens Profile inside
+/// the Home tab's navigator.
 class _Header extends StatelessWidget {
   final DateTime Function() now;
 
@@ -200,90 +175,57 @@ class _Header extends StatelessWidget {
                   avatarUrl: avatarUrlOf(state.user),
                 ),
             builder: (context, user) {
-              final current = now();
-              final day = isDaytime(current);
-              return Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap:
-                          () => Navigator.push(
-                            context,
-                            CupertinoPageRoute(
-                              builder: (context) => const ProfileScreen(),
-                            ),
-                          ),
-                      // At least 44 px tall, also where 48.r shrinks.
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: kMinInteractiveDimensionCupertino,
-                        ),
-                        child: Row(
+              return GestureDetector(
+                key: const ValueKey('home-profile'),
+                behavior: HitTestBehavior.opaque,
+                onTap:
+                    () => Navigator.push(
+                      context,
+                      CupertinoPageRoute(
+                        builder: (context) => const ProfileScreen(),
+                      ),
+                    ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: kMinInteractiveDimensionCupertino,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            UserAvatar(
-                              firstName: user.firstName,
-                              avatarUrl: user.avatarUrl,
-                              size: 48.r,
+                            Text(
+                              greetingFor(now()),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.haze,
+                                fontSize: 14.sp,
+                              ),
                             ),
-                            SizedBox(width: 10.w),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    user.name.isNotEmpty
-                                        ? user.name
-                                        : 'Welcome',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: AppColors.black,
-                                      fontSize: 15.sp,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(
-                                    greetingFor(current),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: AppColors.grey,
-                                      fontSize: 12.sp,
-                                    ),
-                                  ),
-                                ],
+                            Text(
+                              user.name.isNotEmpty ? user.name : 'Welcome',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.white,
+                                fontSize: 18.sp,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
+                      SizedBox(width: 12.w),
+                      UserAvatar(
+                        firstName: user.firstName,
+                        avatarUrl: user.avatarUrl,
+                        size: 46.r,
+                      ),
+                    ],
                   ),
-                  SizedBox(width: 10.w),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.lightGreyish.withValues(alpha: 0.5),
-                      border: Border.all(color: AppColors.offWhite),
-                      shape: BoxShape.circle,
-                    ),
-                    padding: EdgeInsets.all(8.r),
-                    child:
-                        day
-                            ? SvgPicture.asset(
-                              AppAssets.sun,
-                              key: const ValueKey('greeting-sun'),
-                              width: 24.r,
-                              height: 24.r,
-                            )
-                            : Icon(
-                              CupertinoIcons.moon,
-                              key: const ValueKey('greeting-moon'),
-                              size: 24.r,
-                              color: AppColors.darkBlue,
-                            ),
-                  ),
-                ],
+                ),
               );
             },
           ),
@@ -296,20 +238,23 @@ typedef _Totals =
       double balance,
       double monthIncome,
       double monthSpending,
-      double saved,
       String currency,
     });
 
-/// Total Balance (all-time income minus spending), this month's income and
-/// spending, and the total saved across goals.
+/// Whether Home's fox needs its own space under the month figures.
+bool _foxBelow(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) > 1.15;
+
+/// Total balance (all-time income minus spending) and this month's income and
+/// spending, which open their lists.
 ///
 /// The month figures follow the clock: a [MinuteTicker] checks the month
 /// once a minute (and on resume), and a new month gives the selector a new
 /// key, so it recomputes at a month rollover with no data change.
-class _BalanceCard extends StatelessWidget {
+class _Balance extends StatelessWidget {
   final DateTime Function() now;
 
-  const _BalanceCard({required this.now});
+  const _Balance({required this.now});
 
   @override
   Widget build(BuildContext context) {
@@ -324,296 +269,89 @@ class _BalanceCard extends StatelessWidget {
           balance: state.totalBalance,
           monthIncome: state.monthIncomeAt(current),
           monthSpending: state.monthSpendingAt(current),
-          saved: state.totalSaved,
           currency: _currencyOf(state),
         );
       },
       builder: (context, t) {
-        TextStyle label() => TextStyle(color: AppColors.white, fontSize: 12.sp);
-        return GradientCard(
-          // A minimum, not a fixed height: at large font sizes the card
-          // grows instead of overflowing.
-          minHeight: 270.h,
-          padding: EdgeInsets.all(20.r),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                'Total Balance',
-                style: TextStyle(color: AppColors.offWhite, fontSize: 20.sp),
-              ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  formatMoney(t.balance, currency: t.currency),
-                  key: const ValueKey('home-total-balance'),
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: AppColors.offWhite,
-                    fontSize: 45.sp,
-                    fontWeight: FontWeight.w800,
-                  ),
+        Widget figure(
+          TransactionKind kind,
+          String label,
+          double value,
+          String key,
+          Color color,
+        ) => Flexible(
+          child: CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size.square(kMinInteractiveDimensionCupertino),
+            alignment: Alignment.centerLeft,
+            onPressed: () => showTransactions(context, kind),
+            child: SkyFigure(
+              label: label,
+              value: plainAmount(value, signed: value > 0),
+              valueSemantics: formatMoney(value, currency: t.currency),
+              valueKey: ValueKey(key),
+              color: color,
+            ),
+          ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Total balance',
+              style: TextStyle(color: AppColors.haze, fontSize: 15.sp),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                formatMoney(t.balance, currency: t.currency),
+                key: const ValueKey('home-total-balance'),
+                maxLines: 1,
+                style: TextStyle(
+                  color: AppColors.white,
+                  fontSize: 46.sp,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1.5,
                 ),
               ),
-              SizedBox(height: 12.h),
-              Container(
-                padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 20.w),
-                decoration: BoxDecoration(
-                  color: AppColors.white.withValues(alpha: 0.4),
-                  border: Border.all(
-                    color: AppColors.white.withValues(alpha: 0.1),
-                  ),
-                  borderRadius: BorderRadius.circular(22.r),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'This month',
-                      style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 11.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: 4.h),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _Figure(
-                            label: 'Income',
-                            labelStyle: label(),
-                            value: formatMoney(
-                              t.monthIncome,
-                              currency: t.currency,
-                              signed: true,
-                            ),
-                            valueKey: const ValueKey('home-month-income'),
-                            color: AppColors.lightGreen,
-                          ),
-                        ),
-                        SizedBox(
-                          width: 25.w,
-                          height: 35.h,
-                          child: const VerticalDivider(
-                            color: AppColors.white,
-                            thickness: 1,
-                          ),
-                        ),
-                        Expanded(
-                          child: _Figure(
-                            label: 'Spendings',
-                            labelStyle: label(),
-                            value: formatMoney(
-                              -t.monthSpending,
-                              currency: t.currency,
-                            ),
-                            valueKey: const ValueKey('home-month-spending'),
-                            color: AppColors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: 10.h),
-              Row(
+            ),
+            SizedBox(height: 14.h),
+            Padding(
+              // At normal text sizes the fox sits beside the figures; with
+              // large text the header leaves room for it underneath.
+              padding: EdgeInsets.only(right: _foxBelow(context) ? 0 : 76.r),
+              child: Row(
                 children: [
-                  SvgPicture.asset(
-                    AppAssets.savings,
-                    width: 16.r,
-                    height: 16.r,
-                    colorFilter: const ColorFilter.mode(
-                      AppColors.offWhite,
-                      BlendMode.srcIn,
-                    ),
+                  figure(
+                    TransactionKind.income,
+                    'In this month',
+                    t.monthIncome,
+                    'home-month-income',
+                    AppColors.auroraGreen,
                   ),
-                  SizedBox(width: 6.w),
-                  Text('Total saved ', style: label()),
-                  Expanded(
-                    child: Text(
-                      formatMoney(t.saved, currency: t.currency),
-                      key: const ValueKey('home-total-saved'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                  SizedBox(width: 28.w),
+                  figure(
+                    TransactionKind.spending,
+                    'Out this month',
+                    -t.monthSpending,
+                    'home-month-spending',
+                    AppColors.white,
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
   }
 }
 
-class _Figure extends StatelessWidget {
-  final String label;
-  final TextStyle labelStyle;
-  final String value;
-  final Key valueKey;
-  final Color color;
-
-  const _Figure({
-    required this.label,
-    required this.labelStyle,
-    required this.value,
-    required this.valueKey,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: labelStyle),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            key: valueKey,
-            maxLines: 1,
-            style: TextStyle(color: color, fontSize: 18.sp),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  final String title;
-  final VoidCallback onSeeAll;
-  final Key? seeAllKey;
-
-  const _SectionTitle({
-    required this.title,
-    required this.onSeeAll,
-    this.seeAllKey,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        // Ellipsized, so "See all" keeps its place at large font sizes.
-        Flexible(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: AppColors.black,
-              fontSize: 15.sp,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        CupertinoButton(
-          key: seeAllKey,
-          padding: EdgeInsets.zero,
-          onPressed: onSeeAll,
-          child: Text(
-            'See all',
-            style: TextStyle(color: AppColors.linkPurple, fontSize: 12.sp),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The 5 most recent incomes, or an empty state when there are none.
-class _IncomeCarousel extends StatelessWidget {
-  static const int count = 5;
-
-  final DateTime Function() now;
-
-  const _IncomeCarousel({required this.now});
-
-  @override
-  Widget build(BuildContext context) {
-    // `state.incomes` keeps its identity until the list changes, so this
-    // only rebuilds when incomes (or the currency) change, plus once a
-    // minute for the relative times.
-    return MinuteTicker(
-      builder:
-          (context) => BlocSelector<
-            DashboardBloc,
-            DashboardState,
-            ({List<IncomeEntity> incomes, String currency})
-          >(
-            selector:
-                (state) => (
-                  incomes: state.incomes,
-                  currency: _currencyOf(state),
-                ),
-            builder: (context, data) {
-              if (data.incomes.isEmpty) {
-                return const EmptyState(
-                  key: ValueKey('home-incomes-empty'),
-                  asset: AppAssets.dollarCircle,
-                  title: 'No incomes yet',
-                  message: 'Incomes you add will show up here.',
-                );
-              }
-              final recent = data.incomes.take(count).toList();
-              final current = now();
-              // What the cards' text (about 60.sp at 1x, with a two-line
-              // title) gains at the user's text size, so large text never
-              // overflows the fixed-height cards.
-              final text = 60.sp;
-              final growth =
-                  MediaQuery.textScalerOf(context).scale(text) - text;
-              return SizedBox(
-                height: 160.h + growth,
-                child: ListView.builder(
-                  key: const ValueKey('home-incomes'),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: recent.length,
-                  padding: EdgeInsets.symmetric(vertical: 10.h),
-                  itemBuilder: (context, index) {
-                    final income = recent[index];
-                    return Padding(
-                      padding: EdgeInsets.only(right: 20.w),
-                      child: IncomeCardPreview(
-                        key: ValueKey('home-income-${income.id ?? index}'),
-                        title: income.type.label,
-                        icon: income.type.categoryIcon,
-                        amount: formatMoney(
-                          income.amount,
-                          currency: data.currency,
-                        ),
-                        time: relativeTime(income.date, now: current),
-                        height: 140.h + growth,
-                        width: 140.w,
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
-          ),
-    );
-  }
-}
-
-/// The 3 most recent spendings as rows, or an empty state when there are
+/// The 4 most recent spendings as rows, or an empty state when there are
 /// none.
 class _RecentSpendings extends StatelessWidget {
-  static const int count = 3;
+  static const int count = 4;
 
   final DateTime Function() now;
 
@@ -648,14 +386,11 @@ class _RecentSpendings extends StatelessWidget {
                 key: const ValueKey('home-spendings'),
                 children: [
                   for (var i = 0; i < recent.length; i++)
-                    Padding(
-                      padding: EdgeInsets.only(top: i == 0 ? 6.h : 10.h),
-                      child: _SpendingRow(
-                        key: ValueKey('home-spending-${recent[i].id ?? i}'),
-                        spending: recent[i],
-                        currency: data.currency,
-                        time: relativeTime(recent[i].date, now: current),
-                      ),
+                    _SpendingRow(
+                      key: ValueKey('home-spending-${recent[i].id ?? i}'),
+                      spending: recent[i],
+                      currency: data.currency,
+                      time: relativeTime(recent[i].date, now: current),
                     ),
                 ],
               );
@@ -690,79 +425,24 @@ class _SpendingRow extends StatelessWidget {
         time,
       ].join(', '),
       excludeSemantics: true,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(18.r),
-          border: Border.all(color: AppColors.purple.withValues(alpha: 0.2)),
+      child: MoneyRow(
+        leading: IconCircle(
+          background: spending.category.tint.background,
+          child: spending.category.categoryIcon.build(
+            size: 22.r,
+            color: spending.category.tint.foreground,
+          ),
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 38.r,
-              height: 38.r,
-              padding: EdgeInsets.all(9.r),
-              decoration: BoxDecoration(
-                color: AppColors.purple.withValues(alpha: 0.13),
-                shape: BoxShape.circle,
-              ),
-              child: spending.category.categoryIcon.build(
-                size: 20.r,
-                color: AppColors.purple,
-              ),
-            ),
-            SizedBox(width: 12.w),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    description.isNotEmpty ? description : title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.black,
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  SizedBox(height: 2.h),
-                  Text(
-                    description.isNotEmpty ? '$title · $time' : time,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: AppColors.grey, fontSize: 12.sp),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(width: 10.w),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 130.w),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  amount,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: AppColors.lightBlack,
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        title: description.isNotEmpty ? description : title,
+        subtitle: description.isNotEmpty ? '$title, $time' : time,
+        amount: plainAmount(-spending.amount),
       ),
     );
   }
 }
 
-/// Spending per day of this calendar week (Monday to Sunday, today in
-/// green), with the same chart and buckets as the Statistics Week view, so
+/// Spending per day of this calendar week (Monday to Sunday, today
+/// highlighted), with the same chart and buckets as the Statistics Week view, so
 /// its "See all" lands on matching figures.
 class _WeekChart extends StatelessWidget {
   final DateTime Function() now;
@@ -793,10 +473,10 @@ class _WeekChart extends StatelessWidget {
                 key: const ValueKey('home-expense-chart'),
                 buckets: buckets,
                 currency: data.currency,
-                title: 'Spent this week',
+                title: 'spent so far',
+                compact: true,
                 highlightIndex: highlight < 0 ? null : highlight,
                 emptyCaption: 'No spending this week yet',
-                chartHeight: 130.h,
               );
             },
           ),

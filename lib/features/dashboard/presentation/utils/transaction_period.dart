@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 /// The period filter on the Transactions tab. Periods are calendar based, in
 /// local time, relative to "now".
 enum TransactionPeriod { thisMonth, lastMonth, last3Months, thisYear, all }
@@ -14,7 +16,7 @@ extension TransactionPeriodX on TransactionPeriod {
       case TransactionPeriod.thisYear:
         return 'This year';
       case TransactionPeriod.all:
-        return 'All';
+        return 'All time';
     }
   }
 
@@ -41,4 +43,64 @@ extension TransactionPeriodX on TransactionPeriod {
         return true;
     }
   }
+}
+
+/// The entries of one local calendar [day] (midnight), with their [total].
+typedef DayGroup<T> = ({DateTime day, List<T> entries, double total});
+
+/// Splits [entries], already sorted by date, into one group per local
+/// calendar day, in the order given.
+List<DayGroup<T>> groupByDay<T>(
+  Iterable<T> entries, {
+  required DateTime Function(T entry) dateOf,
+  required double Function(T entry) amountOf,
+}) {
+  final groups = <DayGroup<T>>[];
+  DateTime? day;
+  var current = <T>[];
+  var total = 0.0;
+  void close() {
+    if (day != null) groups.add((day: day, entries: current, total: total));
+  }
+
+  for (final entry in entries) {
+    final date = dateOf(entry).toLocal();
+    if (day == null ||
+        date.day != day.day ||
+        date.month != day.month ||
+        date.year != day.year) {
+      close();
+      day = DateTime(date.year, date.month, date.day);
+      current = <T>[];
+      total = 0;
+    }
+    current.add(entry);
+    total += amountOf(entry);
+  }
+  close();
+  return groups;
+}
+
+final DateFormat _weekdayDate = DateFormat('EEEE d MMMM', 'en_US');
+final DateFormat _weekdayDateYear = DateFormat('EEEE d MMMM y', 'en_US');
+
+/// "Today" or "Yesterday" as seen from [now], or `null` for any other day.
+String? recentDayName(DateTime date, DateTime now) {
+  final d = date.toLocal();
+  final n = now.toLocal();
+  bool isOn(DateTime day) =>
+      d.year == day.year && d.month == day.month && d.day == day.day;
+  if (isOn(n)) return 'Today';
+  if (isOn(DateTime(n.year, n.month, n.day - 1))) return 'Yesterday';
+  return null;
+}
+
+/// A day header: "Today", "Yesterday", "Monday 28 December", or
+/// "Sunday 28 December 2025" when it is not in [now]'s year.
+String dayHeading(DateTime date, DateTime now) {
+  final d = date.toLocal();
+  return recentDayName(d, now) ??
+      (d.year == now.toLocal().year ? _weekdayDate : _weekdayDateYear).format(
+        d,
+      );
 }

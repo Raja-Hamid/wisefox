@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart' show LinearProgressIndicator;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -79,6 +78,22 @@ void main() {
     );
   }
 
+  /// Text contrast, except for [onSky]: the sampler can't judge text over the
+  /// sky's gradient (it reads the letters' blurred edges as the background).
+  Future<void> expectContrast(WidgetTester tester, Set<String> onSky) async {
+    final result = await textContrastGuideline.evaluate(tester);
+    final failures = (result.reason ?? '')
+        .split(RegExp(r'(?=SemanticsNode#)'))
+        .where((entry) => entry.startsWith('SemanticsNode#'))
+        .where((entry) {
+          final label = RegExp(r'label:\s+"([^"]*)"').firstMatch(entry);
+          return !onSky.contains(
+            label?.group(1)?.replaceAll(RegExp(r'\s+'), ' '),
+          );
+        });
+    expect(failures, isEmpty);
+  }
+
   DashboardState withGoals(List<SavingEntity> goals) => DashboardState(
     status: DashboardStatus.ready,
     user: const UserEntity(id: 'u-1'),
@@ -96,18 +111,20 @@ void main() {
     await pump(tester, withGoals([soon, done, late]));
     expect(find.byKey(const ValueKey('savings-total-saved')), findsOneWidget);
     expect(find.text('Rs. 3,500'), findsOneWidget);
-    expect(find.text('of Rs. 6,000 across 3 goals'), findsOneWidget);
-    final bar = tester.widget<LinearProgressIndicator>(
-      find.byKey(const ValueKey('savings-overall-progress')),
+    expect(find.text('of 6,000 across 3 goals'), findsOneWidget);
+    final fill = tester.widget<FractionallySizedBox>(
+      find.descendant(
+        of: find.byKey(const ValueKey('savings-overall-progress')),
+        matching: find.byType(FractionallySizedBox),
+      ),
     );
-    expect(bar.value, closeTo(3500 / 6000, 1e-9));
+    expect(fill.widthFactor, closeTo(3500 / 6000, 1e-9));
   });
 
   testWidgets('active goals by deadline, then a Completed section', (
     tester,
   ) async {
     await pump(tester, withGoals([soon, done, late]));
-    expect(find.text('My Active Savings'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('savings-completed-title')),
       findsOneWidget,
@@ -116,6 +133,7 @@ void main() {
     final lateY = tester.getTopLeft(find.text('Goal late')).dy;
     expect(soonY, lessThan(lateY));
     await tester.scrollUntilVisible(find.text('Goal done'), 200);
+    await tester.pumpAndSettle();
     final completedY =
         tester
             .getTopLeft(find.byKey(const ValueKey('savings-completed-title')))
@@ -132,8 +150,8 @@ void main() {
   ) async {
     await pump(tester, withGoals(const []));
     expect(find.byType(EmptyState), findsOneWidget);
-    expect(find.text('of Rs. 0 across 0 goals'), findsOneWidget);
-    await tester.tap(find.text('Add a goal'));
+    expect(find.text('No goals yet'), findsOneWidget);
+    await tester.tap(find.text('New goal').last);
     await tester.pumpAndSettle();
     expect(find.byType(SavingsBottomSheet), findsOneWidget);
   });
@@ -144,7 +162,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('savings-category-vehicle')));
     await tester.enterText(fieldTitled('Description'), 'Bike');
-    await tester.enterText(fieldTitled('Total Amount (Rs.)'), '800');
+    await tester.enterText(fieldTitled('Total amount (Rs.)'), '800');
     await tester.tap(find.byKey(const ValueKey('savings-sheet-save')));
     await tester.pumpAndSettle();
     final event =
@@ -182,5 +200,47 @@ void main() {
     states.add(withGoals([soon, late]));
     await tester.pumpAndSettle();
     expect(find.byType(CupertinoActivityIndicator), findsNothing);
+  });
+
+  testWidgets('days left follow the clock past midnight', (tester) async {
+    var time = DateTime(2026, 11, 30, 23, 59, 30);
+    usePhoneSurface(tester);
+    when(() => bloc.state).thenReturn(withGoals([soon]));
+    await tester.pumpApp(
+      SavingsScreen(clock: () => time),
+      blocs: [BlocProvider<DashboardBloc>.value(value: bloc)],
+    );
+    expect(find.text('by 1 Dec 2026, 1 day left'), findsOneWidget);
+    time = DateTime(2026, 12, 1, 0, 0, 30);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.text('by 1 Dec 2026, due today'), findsOneWidget);
+  });
+
+  testWidgets('with every goal complete, a line replaces the active list', (
+    tester,
+  ) async {
+    await pump(tester, withGoals([done]));
+    expect(find.byKey(const ValueKey('savings-no-active')), findsOneWidget);
+    expect(find.text('Goal done'), findsOneWidget);
+  });
+
+  testWidgets('a small screen with large text does not overflow, and the '
+      'page meets the accessibility guidelines', (tester) async {
+    final semantics = tester.ensureSemantics();
+    when(() => bloc.state).thenReturn(withGoals([soon, done, late]));
+    tester.view.physicalSize = const Size(360 * 3, 640 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpApp(
+      SavingsScreen(clock: () => now),
+      blocs: [BlocProvider<DashboardBloc>.value(value: bloc)],
+    );
+    expect(tester.takeException(), isNull);
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectContrast(tester, const {'of 6,000 across 3 goals'});
+    semantics.dispose();
   });
 }

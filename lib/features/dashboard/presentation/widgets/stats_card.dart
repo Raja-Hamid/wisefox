@@ -3,37 +3,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/features/dashboard/domain/services/finance_aggregator.dart';
 
-/// The blue gradient card behind every chart and rate on the Statistics tab
-/// (and Home's spending chart). It sizes to its content, so a wider font
-/// grows the card instead of overflowing it.
-class StatsCard extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry? padding;
-
-  const StatsCard({super.key, required this.child, this.padding});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: padding ?? EdgeInsets.all(18.r),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20.r),
-        gradient: LinearGradient(
-          colors: [
-            AppColors.blue.withValues(alpha: 0.89),
-            AppColors.cardNavy.withValues(alpha: 0.93),
-          ],
-        ),
-      ),
-      child: child,
-    );
-  }
-}
-
-/// Red for a change in the wrong direction (more spending, less income).
-const Color statsBadColor = AppColors.softRed;
-
 /// A share such as `33.3%` or `50%` (one decimal, dropped when it is 0).
 String formatPercent(double percent) {
   final rounded = (percent * 10).round() / 10;
@@ -72,10 +41,10 @@ String periodNoun(StatsPeriodKind kind) {
   }
 }
 
-/// What a summary's changes are measured against, worded for the cards:
+/// What a summary's changes are measured against, worded for the figures:
 /// the whole previous period ("vs previous month", "in the previous
 /// month", "Previous month: ..."), or, while the period is still running,
-/// the same days of it ("vs 1 - 18 Sep 2026", "in 1 - 18 Sep 2026",
+/// the same days of it ("vs 1 - 18 Sep 2026", "for 1 - 18 Sep 2026",
 /// "1 - 18 Sep 2026: ...").
 class Comparison {
   /// "previous month" or "1 - 18 Sep 2026".
@@ -99,31 +68,38 @@ class Comparison {
   /// "vs previous month".
   String get vs => 'vs $label';
 
-  /// "in the previous month" or "in 1 - 18 Sep 2026".
-  String get inText => isRange ? 'in $label' : 'in the $label';
+  /// "in the previous month" or "for 1 - 18 Sep 2026".
+  String get inText => isRange ? 'for $label' : 'in the $label';
 
   /// "Previous month" or "1 - 18 Sep 2026", to put before a value.
   String get heading =>
       isRange ? label : '${label[0].toUpperCase()}${label.substring(1)}';
 }
 
-/// A change against the previous period, e.g. "▲ +12.5% vs previous month".
+/// A change against the previous period: a triangle and its size, e.g.
+/// "▲ 12.5%". What it is measured against is stated once next to the figures,
+/// so screen readers get the whole sentence here: "Up 12.5% vs previous
+/// month", or with no change to show, "No [what] in the previous month to
+/// compare with" (a dash on screen).
+///
 /// Green when the change goes the good way ([higherIsBetter]), red when it
-/// doesn't, white when there is nothing to compare with, no change, or the
-/// direction is neither good nor bad ([neutral]). [format] prints the change
-/// instead of [formatChange] (the Overview's net shows an amount).
-/// With no change it says what was missing: "No [what] in the previous
-/// month to compare with".
+/// doesn't, plain when there is nothing to compare with, no change, or the
+/// direction is neither good nor bad ([neutral]). [format] prints the
+/// change's size (never negative) instead of [formatChange]; the net shows
+/// an amount.
 class ChangeText extends StatelessWidget {
   final double? change;
   final Comparison against;
   final bool higherIsBetter;
   final bool neutral;
   final bool points;
-  final String Function(double change)? format;
+  final String Function(double size)? format;
 
   /// "income" or "spending"; `null` reads as "Nothing".
   final String? what;
+
+  /// Uses the colours for the night sky instead of those for the snow.
+  final bool onSky;
 
   const ChangeText({
     super.key,
@@ -134,47 +110,73 @@ class ChangeText extends StatelessWidget {
     this.points = false,
     this.format,
     this.what,
+    this.onSky = false,
   });
+
+  static TextStyle get textStyle =>
+      TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w600);
+
+  /// The size of [change] as printed after the triangle, or a dash.
+  static String sizeLabel(
+    double? change, {
+    bool points = false,
+    String Function(double size)? format,
+  }) {
+    if (change == null) return '–';
+    final size = change.abs();
+    return format?.call(size) ??
+        // The triangle already says which way it went.
+        formatChange(size, points: points).replaceFirst('+', '');
+  }
 
   @override
   Widget build(BuildContext context) {
     final value = change;
-    final String text;
+    final text = sizeLabel(value, points: points, format: format);
+    final unchanged =
+        value != null &&
+        (format == null
+            ? text == '0%' || text == '0 pts'
+            : value.abs() < 0.005);
+    final moved = value != null && !unchanged;
+    final up = moved && value > 0;
     final Color color;
-    if (value == null) {
-      text =
-          '${what == null ? 'Nothing' : 'No $what'} ${against.inText} '
-          'to compare with';
-      color = AppColors.offWhite;
+    if (!moved || neutral) {
+      color = onSky ? AppColors.haze : AppColors.muted;
+    } else if (up == higherIsBetter) {
+      color = onSky ? AppColors.auroraGreen : AppColors.incomeText;
     } else {
-      final printed =
-          format?.call(value) ?? formatChange(value, points: points);
-      final unchanged =
-          format == null
-              ? printed == '0%' || printed == '0 pts'
-              : value.abs() < 0.005;
-      if (unchanged) {
-        text = '$printed ${against.vs}';
-        color = AppColors.offWhite;
-      } else {
-        final good = (value > 0) == higherIsBetter;
-        text = '${value > 0 ? '▲' : '▼'} $printed ${against.vs}';
-        color =
-            neutral
-                ? AppColors.offWhite
-                : good
-                ? AppColors.lightGreen
-                : statsBadColor;
-      }
+      color = onSky ? AppColors.dangerOnSky : AppColors.danger;
     }
-    return Text(
-      text,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: color,
-        fontSize: 11.sp,
-        fontWeight: FontWeight.w600,
+    return Semantics(
+      label:
+          value == null
+              ? '${what == null ? 'Nothing' : 'No $what'} ${against.inText} '
+                  'to compare with'
+              : unchanged
+              ? 'No change ${against.vs}'
+              : '${up ? 'Up' : 'Down'} $text ${against.vs}',
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (moved) ...[
+              Icon(
+                up
+                    ? CupertinoIcons.arrowtriangle_up_fill
+                    : CupertinoIcons.arrowtriangle_down_fill,
+                size: 9.sp,
+                color: color,
+                applyTextScaling: true,
+              ),
+              SizedBox(width: 4.w),
+            ],
+            Text(text, maxLines: 1, style: textStyle.copyWith(color: color)),
+          ],
+        ),
       ),
     );
   }
@@ -217,6 +219,66 @@ class NameAndAmount extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// A section's total with what it is after it: "Rs. 60,370 spent in
+/// December 2026". The [caption] moves to its own line when they don't fit,
+/// and always when it is a sentence of its own ([sentence]: "No spending in
+/// December 2026").
+class TotalLine extends StatelessWidget {
+  final String total;
+  final Key totalKey;
+  final String caption;
+  final Key? captionKey;
+  final bool sentence;
+
+  const TotalLine({
+    super.key,
+    required this.total,
+    required this.totalKey,
+    required this.caption,
+    this.captionKey,
+    this.sentence = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final children = [
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          total,
+          key: totalKey,
+          maxLines: 1,
+          style: TextStyle(
+            color: AppColors.ink,
+            fontSize: 15.sp,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      Text(
+        caption,
+        key: captionKey,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: AppColors.muted, fontSize: 14.sp),
+      ),
+    ];
+    if (sentence) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      );
+    }
+    return Wrap(
+      spacing: 6.w,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: children,
     );
   }
 }

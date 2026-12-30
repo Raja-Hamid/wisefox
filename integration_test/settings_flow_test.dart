@@ -21,11 +21,12 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:wisefox/features/dashboard/presentation/screens/statistics_screen.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
 import 'package:wisefox/core/common/widgets/back_chevron_button.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
@@ -90,9 +91,7 @@ Future<Uint8List> _drawPng() async {
 }
 
 Future<void> tapTab(WidgetTester tester, int index) async {
-  final bar = tester.getRect(find.byType(CupertinoTabBar));
-  final slot = bar.width / 4;
-  await tester.tapAt(Offset(bar.left + slot * (index + 0.5), bar.center.dy));
+  await tester.tap(find.byKey(ValueKey('tab-$index')));
   await tester.pump(const Duration(milliseconds: 500));
 }
 
@@ -207,26 +206,6 @@ Future<void> waitForHome(WidgetTester tester) async {
   }
 }
 
-/// Fires the "Sign Up" link on Sign In (a [TextSpan] recognizer, which a tap
-/// on the whole RichText can miss).
-void tapSignUpLink(WidgetTester tester) {
-  var tapped = false;
-  for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
-    rich.text.visitChildren((span) {
-      if (span is TextSpan &&
-          span.text == 'Sign Up' &&
-          span.recognizer is TapGestureRecognizer) {
-        (span.recognizer! as TapGestureRecognizer).onTap!();
-        tapped = true;
-        return false;
-      }
-      return true;
-    });
-    if (tapped) return;
-  }
-  throw TestFailure('No "Sign Up" link on screen');
-}
-
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -291,7 +270,7 @@ void main() {
     expect(find.byKey(const ValueKey('user-avatar-image')), findsNothing);
 
     await openProfile(tester);
-    await tapWhenSteady(tester, find.text('Edit Profile'));
+    await tapWhenSteady(tester, find.text('Edit profile'));
     await pumpUntil(tester, find.byType(EditProfileScreen));
     await tester.pump(const Duration(milliseconds: 600));
     await tapWhenSteady(
@@ -353,7 +332,7 @@ void main() {
 
     // Remove it again.
     await openProfile(tester);
-    await tapWhenSteady(tester, find.text('Edit Profile'));
+    await tapWhenSteady(tester, find.text('Edit profile'));
     await pumpUntil(tester, find.byType(EditProfileScreen));
     await tester.pump(const Duration(milliseconds: 600));
     await tapWhenSteady(
@@ -415,7 +394,6 @@ void main() {
       formatMoney(bloc().state.totalBalance, currency: 'USD'),
     );
     expect(textOf(tester, 'home-total-balance'), startsWith(r'$'));
-    expect(textOf(tester, 'home-total-saved'), r'$100,000');
     expect(find.textContaining('Rs.'), findsNothing);
 
     // Transactions (Income, this month): the header total and a row.
@@ -429,10 +407,7 @@ void main() {
     );
     expect(incomeRow, findsWidgets);
     expect(
-      find.descendant(
-        of: incomeRow.first,
-        matching: find.textContaining(r'$90,000'),
-      ),
+      find.descendant(of: incomeRow.first, matching: find.text('+90,000')),
       findsOneWidget,
     );
     expect(find.textContaining('Rs.'), findsNothing);
@@ -440,12 +415,20 @@ void main() {
     // Statistics (this month).
     await tapTab(tester, 2);
     await pumpUntil(tester, find.byKey(const ValueKey('stats-income')));
-    expect(textOf(tester, 'stats-income'), r'$90,000');
+    // The three figures are plain; the chart's total carries the currency.
+    expect(textOf(tester, 'stats-income'), '90,000');
     expect(
       textOf(tester, 'stats-spending'),
+      plainAmount(bloc().state.monthSpending),
+    );
+    final statsTotal = find.descendant(
+      of: find.byType(StatisticsScreen),
+      matching: find.byKey(const ValueKey('expense-chart-total')),
+    );
+    expect(
+      tester.widget<Text>(statsTotal).data,
       formatMoney(bloc().state.monthSpending, currency: 'USD'),
     );
-    expect(textOf(tester, 'stats-spending'), startsWith(r'$'));
     expect(find.textContaining('Rs.'), findsNothing);
 
     // Savings.
@@ -484,9 +467,9 @@ void main() {
     );
     await pumpUntil(
       tester,
-      find.widgetWithText(CupertinoDialogAction, 'Sign Out'),
+      find.widgetWithText(CupertinoDialogAction, 'Sign out'),
     );
-    await tester.tap(find.widgetWithText(CupertinoDialogAction, 'Sign Out'));
+    await tester.tap(find.widgetWithText(CupertinoDialogAction, 'Sign out'));
     await pumpUntil(tester, find.byType(SignInScreen));
     await tester.pump(const Duration(milliseconds: 600));
 
@@ -509,7 +492,7 @@ void main() {
         ).deleteAccount();
       } catch (_) {}
     });
-    tapSignUpLink(tester);
+    await tapWhenSteady(tester, find.byKey(const ValueKey('sign-up-link')));
     await pumpUntil(tester, find.byType(SignUpScreen));
     await tester.pump(const Duration(milliseconds: 600));
     final fields = find.descendant(
@@ -594,7 +577,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     final field = find.byKey(const ValueKey('delete-confirm-field'));
     final button = find.byKey(const ValueKey('delete-account-confirm'));
-    bool enabled() => tester.widget<CupertinoButton>(button).onPressed != null;
+    bool enabled() => tester.widget<AuroraButton>(button).onPressed != null;
     expect(enabled(), isFalse);
     await tester.enterText(field, 'delete');
     await tester.pump();

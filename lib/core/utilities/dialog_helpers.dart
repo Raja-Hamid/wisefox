@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:wisefox/core/common/widgets/toast.dart';
+import 'package:wisefox/core/utilities/app_colors.dart';
 
 /// One choice in [DialogHelpers.showActionSheet]: its label, whether it is
 /// destructive (shown in red), and the value returned when it is tapped.
@@ -13,6 +14,28 @@ typedef SheetAction<T> = (String label, bool isDestructive, T value);
 /// never pop a real page.
 class DialogHelpers {
   DialogHelpers._();
+
+  // Cupertino's dialogs and action sheets don't use the app's font, so their
+  // texts set it themselves.
+  static TextStyle _style(BuildContext context) =>
+      CupertinoTheme.of(context).textTheme.textStyle;
+
+  static TextStyle titleStyle(BuildContext context) => _style(
+    context,
+  ).copyWith(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700);
+
+  static TextStyle messageStyle(BuildContext context) =>
+      _style(context).copyWith(color: AppColors.muted, fontSize: 14);
+
+  static TextStyle actionStyle(
+    BuildContext context, {
+    bool bold = false,
+    bool destructive = false,
+  }) => _style(context).copyWith(
+    color: destructive ? AppColors.danger : AppColors.indigo,
+    fontSize: 17,
+    fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+  );
 
   static Route<void>? _loadingRoute;
 
@@ -41,10 +64,10 @@ class DialogHelpers {
       context: navigator.context,
       barrierDismissible: false,
       builder:
-          (_) => PopScope(
+          (context) => PopScope(
             canPop: false,
             child: CupertinoAlertDialog(
-              title: Text(title),
+              title: Text(title, style: titleStyle(context)),
               content: const Padding(
                 padding: EdgeInsets.only(top: 12),
                 child: CupertinoActivityIndicator(),
@@ -97,13 +120,13 @@ class DialogHelpers {
     route = CupertinoDialogRoute<void>(
       context: navigator.context,
       builder:
-          (_) => CupertinoAlertDialog(
-            title: Text(title),
-            content: Text(message),
+          (context) => CupertinoAlertDialog(
+            title: Text(title, style: titleStyle(context)),
+            content: Text(message, style: messageStyle(context)),
             actions: [
               CupertinoDialogAction(
                 isDefaultAction: true,
-                child: const Text('OK'),
+                child: Text('OK', style: actionStyle(context, bold: true)),
                 onPressed: () {
                   _dismiss(route);
                   onPressed?.call();
@@ -131,18 +154,25 @@ class DialogHelpers {
     route = CupertinoDialogRoute<bool>(
       context: navigator.context,
       builder:
-          (_) => CupertinoAlertDialog(
-            title: Text(title),
-            content: Text(message),
+          (context) => CupertinoAlertDialog(
+            title: Text(title, style: titleStyle(context)),
+            content: Text(message, style: messageStyle(context)),
             actions: [
               CupertinoDialogAction(
-                child: const Text('Cancel'),
+                child: Text('Cancel', style: actionStyle(context)),
                 onPressed: () => _dismiss(route, false),
               ),
               CupertinoDialogAction(
                 isDefaultAction: !destructive,
                 isDestructiveAction: destructive,
-                child: Text(confirmLabel),
+                child: Text(
+                  confirmLabel,
+                  style: actionStyle(
+                    context,
+                    bold: true,
+                    destructive: destructive,
+                  ),
+                ),
                 onPressed: () => _dismiss(route, true),
               ),
             ],
@@ -164,20 +194,26 @@ class DialogHelpers {
     late final Route<T> route;
     route = CupertinoModalPopupRoute<T>(
       builder:
-          (_) => CupertinoActionSheet(
-            title: title == null ? null : Text(title),
+          (context) => CupertinoActionSheet(
+            title:
+                title == null
+                    ? null
+                    : Text(title, style: messageStyle(context)),
             actions: [
               for (final (label, isDestructive, value) in actions)
                 CupertinoActionSheetAction(
                   isDestructiveAction: isDestructive,
                   onPressed: () => _dismiss(route, value),
-                  child: Text(label),
+                  child: Text(
+                    label,
+                    style: actionStyle(context, destructive: isDestructive),
+                  ),
                 ),
             ],
             cancelButton: CupertinoActionSheetAction(
               isDefaultAction: true,
               onPressed: () => _dismiss(route),
-              child: const Text('Cancel'),
+              child: Text('Cancel', style: actionStyle(context, bold: true)),
             ),
           ),
     );

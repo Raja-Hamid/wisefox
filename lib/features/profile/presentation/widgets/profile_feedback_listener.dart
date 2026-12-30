@@ -69,19 +69,19 @@ class ProfileFeedbackListener extends StatelessWidget {
   static String loadingTitle(ProfileOperation operation) {
     switch (operation) {
       case ProfileOperation.updateProfile:
-        return 'Updating Profile';
+        return 'Updating profile';
       case ProfileOperation.changePassword:
-        return 'Updating Password';
+        return 'Updating password';
       case ProfileOperation.changeAvatar:
-        return 'Uploading Photo';
+        return 'Uploading photo';
       case ProfileOperation.removeAvatar:
-        return 'Removing Photo';
+        return 'Removing photo';
       case ProfileOperation.changeCurrency:
-        return 'Updating Currency';
+        return 'Updating currency';
       case ProfileOperation.deleteAccount:
-        return 'Deleting Account';
+        return 'Deleting account';
       case ProfileOperation.signOut:
-        return 'Signing Out';
+        return 'Signing out';
     }
   }
 }

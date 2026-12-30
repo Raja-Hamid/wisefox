@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
+import 'package:wisefox/core/common/widgets/aurora_content.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
 import 'package:wisefox/core/common/widgets/empty_state.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
+import 'package:wisefox/core/common/widgets/glass.dart';
 import 'package:wisefox/core/utilities/app_assets.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/formatters.dart';
@@ -16,6 +20,7 @@ import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_bloc.dart
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:wisefox/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:wisefox/features/dashboard/presentation/screens/home_screen.dart';
+import 'package:wisefox/features/dashboard/presentation/utils/category_icons.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/expense_chart.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/incomes_chart.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/monthly_rate_card.dart';
@@ -33,12 +38,13 @@ typedef _StatsData =
       String currency,
     });
 
-/// The Statistics tab: a Week/Month/Year picker and a "‹ October 2026 ›"
-/// stepper (from the oldest entry's period to today's, with "Back to this
-/// month" once stepped away), then the selected period's Overview, spending
-/// chart, spending by category, income sources and rates, each compared
-/// with the period before (only its first N days while the period is still
-/// running, see `comparisonRange`). Everything is computed from the dashboard's lists by
+/// The Statistics tab. On the sky: a Week/Month/Year picker, a
+/// "‹ October 2026 ›" stepper (from the oldest entry's period to today's,
+/// with "Back to this month" once stepped away) and the period's income,
+/// spending and net. Below: the spending chart, spending by category, income
+/// sources and rates. Figures are compared with the period before (only its
+/// first N days while the period is still running, see `comparisonRange`).
+/// Everything is computed from the dashboard's lists by
 /// `finance_aggregator.dart`; nothing is fetched here.
 class StatisticsScreen extends StatefulWidget {
   /// Source of "now" (the starting period and the stepper's limit).
@@ -149,178 +155,209 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       builder:
           (context, data) => MinuteTicker(
             builder:
-                (context) => CupertinoPageScaffold(
-                  backgroundColor: AppColors.eggWhite,
-                  child: SafeArea(
-                    bottom: false,
-                    child: CustomScrollView(
-                      key: const ValueKey('stats-scroll'),
-                      physics: const AlwaysScrollableScrollPhysics(
-                        parent: BouncingScrollPhysics(),
-                      ),
-                      slivers: [
-                        CupertinoSliverRefreshControl(
+                (context) =>
+                    data.hasData
+                        ? _ready(context, data)
+                        : AuroraPage(
+                          scrollKey: const ValueKey('stats-scroll'),
                           onRefresh: () => _refresh(context),
-                        ),
-                        SliverPadding(
-                          padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 0),
-                          sliver: SliverToBoxAdapter(
-                            child: Text(
-                              'Statistics',
-                              style: TextStyle(
-                                color: AppColors.lightBlack,
-                                fontSize: 25.sp,
-                                fontWeight: FontWeight.w800,
+                          titleBar: const AuroraTabTitle('Statistics'),
+                          // About as tall as the loaded sky, so the snow
+                          // hardly moves when the data arrives.
+                          header: SizedBox(height: 200.h),
+                          slivers: [
+                            AuroraFill(
+                              child: Center(
+                                child:
+                                    data.failed
+                                        ? ErrorRetry(
+                                          message:
+                                              data.loadError ??
+                                              "Couldn't load your statistics.",
+                                          onRetry: () => _retry(context),
+                                        )
+                                        : const CupertinoActivityIndicator(),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                        if (!data.hasData)
-                          SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: Center(
-                              child:
-                                  data.failed
-                                      ? ErrorRetry(
-                                        message:
-                                            data.loadError ??
-                                            "Couldn't load your statistics.",
-                                        onRetry: () => _retry(context),
-                                      )
-                                      : const CupertinoActivityIndicator(),
-                            ),
-                          )
-                        else
-                          ..._content(context, data),
-                      ],
-                    ),
-                  ),
-                ),
           ),
     );
   }
 
-  List<Widget> _content(BuildContext context, _StatsData data) {
+  Widget _ready(BuildContext context, _StatsData data) {
     final now = _now();
     final period = _periodAt(now);
     final summary = summarize(data.incomes, data.spendings, period, now: now);
+    final when = _phrase(period, now);
     final earliest = _earliestOf(data);
     final canGoPrevious = earliest != null && earliest.isBefore(period.start);
     // Periods after the one holding "now" have nothing in them yet.
     final canGoNext = !period.next.start.isAfter(now);
-    return [
-      SliverPadding(
-        padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 0),
-        sliver: SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (data.failed)
-                Padding(
-                  padding: EdgeInsets.only(bottom: 10.h),
-                  child: ErrorRetry(
-                    message: data.loadError ?? "Couldn't refresh your data.",
-                    onRetry: () => _retry(context),
-                  ),
-                ),
-              _KindSelector(kind: period.kind, onChanged: _setKind),
-              SizedBox(height: 8.h),
-              _PeriodStepper(
-                label: period.label,
-                onPrevious: canGoPrevious ? () => _step(-1) : null,
-                onNext: canGoNext ? () => _step(1) : null,
+    final back =
+        _pinned == null
+            ? null
+            : Semantics(
+              key: const ValueKey('stats-current'),
+              label: 'Back to this ${periodNoun(period.kind)}',
+              button: true,
+              excludeSemantics: true,
+              onTap: _showCurrent,
+              child: SkyPillButton(
+                label: 'This ${periodNoun(period.kind)}',
+                onPressed: _showCurrent,
               ),
-              if (_pinned != null)
-                Center(
-                  child: CupertinoButton(
-                    key: const ValueKey('stats-current'),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 12.w,
-                      vertical: 4.h,
-                    ),
-                    minimumSize: const Size.square(
-                      kMinInteractiveDimensionCupertino,
-                    ),
-                    onPressed: _showCurrent,
-                    child: Text(
-                      'Back to this ${periodNoun(period.kind)}',
-                      style: TextStyle(
-                        color: AppColors.darkBlue,
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+            );
+    return AuroraPage(
+      scrollKey: const ValueKey('stats-scroll'),
+      onRefresh: () => _refresh(context),
+      titleBarHeight:
+          kMinInteractiveDimensionCupertino +
+          10 +
+          SkySegmentedControl.heightOf(context),
+      titleBar: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AuroraTabTitle('Statistics', trailing: back),
+          const SizedBox(height: 10),
+          SkySegmentedControl<StatsPeriodKind>(
+            segments: {
+              for (final k in StatsPeriodKind.values) k: periodKindLabel(k),
+            },
+            selected: period.kind,
+            onChanged: _setKind,
+            keyOf: (k) => ValueKey('stats-period-${k.name}'),
           ),
-        ),
+        ],
       ),
-      if (summary.isEmpty)
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: EmptyState(
-            key: const ValueKey('stats-empty'),
-            asset: AppAssets.chartSquare,
-            title: 'Nothing in ${period.label}',
-            message:
-                'Incomes and spendings you add for this '
-                '${periodNoun(period.kind)} will show up here.',
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(height: 10.h),
+          _PeriodStepper(
+            label: period.label,
+            onPrevious: canGoPrevious ? () => _step(-1) : null,
+            onNext: canGoNext ? () => _step(1) : null,
           ),
-        )
-      else
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-            20.w,
-            8.h,
-            20.w,
-            (kToolbarHeight * 0.75).h,
+          SizedBox(height: 8.h),
+          _Figures(summary: summary, currency: data.currency),
+        ],
+      ),
+      slivers: [
+        if (data.failed)
+          SliverToBoxAdapter(
+            child: ErrorRetry(
+              message: data.loadError ?? "Couldn't refresh your data.",
+              onRetry: () => _retry(context),
+            ),
           ),
-          sliver: SliverList.list(
-            children: [
-              const _SectionTitle('Overview'),
-              _OverviewCard(summary: summary, currency: data.currency),
-              const _SectionTitle('Spending chart'),
-              Builder(
-                builder: (context) {
-                  final buckets = spendingBuckets(data.spendings, period);
-                  final today = buckets.indexWhere((b) => b.contains(now));
-                  return ExpenseChart(
-                    buckets: buckets,
-                    currency: data.currency,
-                    title: 'Spent in ${period.label}',
-                    highlightIndex: today < 0 ? null : today,
-                    emptyCaption: 'No spending in ${period.label}',
-                  );
-                },
-              ),
-              const _SectionTitle('By category'),
-              SpendingBreakdownCard(
-                shares: spendingByCategory(data.spendings, period),
-                currency: data.currency,
-                emptyMessage: 'No spending in ${period.label}',
-              ),
-              const _SectionTitle('Income sources'),
-              IncomesChart(
-                shares: incomeBySource(data.incomes, period),
-                currency: data.currency,
-                emptyMessage: 'No income in ${period.label}',
-              ),
-              const _SectionTitle('Rates'),
-              ..._rates(summary, data.currency),
-            ],
+        if (summary.isEmpty)
+          AuroraFill(
+            child: EmptyState(
+              key: const ValueKey('stats-empty'),
+              asset: AppAssets.chartSquare,
+              title: 'Nothing $when',
+              message:
+                  'Incomes and spendings you add for this '
+                  '${periodNoun(period.kind)} will show up here.',
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              24.w,
+              4.h,
+              24.w,
+              MediaQuery.paddingOf(context).bottom + 24.h,
+            ),
+            sliver: SliverList.list(
+              children: [
+                SectionHeader(_chartTitle(period.kind)),
+                Builder(
+                  builder: (context) {
+                    final buckets = _labelled(
+                      spendingBuckets(data.spendings, period),
+                      period,
+                    );
+                    final today = buckets.indexWhere((b) => b.contains(now));
+                    return ExpenseChart(
+                      buckets: buckets,
+                      currency: data.currency,
+                      title: 'spent $when',
+                      highlightIndex: today < 0 ? null : today,
+                      emptyCaption: 'No spending $when',
+                    );
+                  },
+                ),
+                SizedBox(height: 24.h),
+                const SectionHeader('By category'),
+                SizedBox(height: 4.h),
+                SpendingBreakdownCard(
+                  shares: spendingByCategory(data.spendings, period),
+                  currency: data.currency,
+                  emptyMessage: 'No spending $when',
+                ),
+                SizedBox(height: 24.h),
+                const SectionHeader('Income sources'),
+                IncomesChart(
+                  shares: incomeBySource(data.incomes, period),
+                  currency: data.currency,
+                  title: 'earned $when',
+                  emptyMessage: 'No income $when',
+                ),
+                SizedBox(height: 24.h),
+                const SectionHeader('Rates'),
+                ..._rates(summary, data.currency, when),
+              ],
+            ),
           ),
+      ],
+    );
+  }
+
+  /// "in October 2026", "in 2026", or "this week" / "that week" for a week,
+  /// whose dates are in the stepper already.
+  static String _phrase(StatsPeriod period, DateTime now) =>
+      period.kind == StatsPeriodKind.week
+          ? (period.contains(now) ? 'this week' : 'that week')
+          : 'in ${period.label}';
+
+  static String _chartTitle(StatsPeriodKind kind) => switch (kind) {
+    StatsPeriodKind.week => 'Spending by day',
+    StatsPeriodKind.month => 'Spending by week',
+    StatsPeriodKind.year => 'Spending by month',
+  };
+
+  /// A month's weeks labelled with their days ("7-13") instead of "W2".
+  static List<ChartBucket> _labelled(
+    List<ChartBucket> buckets,
+    StatsPeriod period,
+  ) {
+    if (period.kind != StatsPeriodKind.month) return buckets;
+    String days(ChartBucket b) {
+      final first = b.start.day;
+      final last = DateTime(b.end.year, b.end.month, b.end.day - 1).day;
+      return first == last ? '$first' : '$first-$last';
+    }
+
+    return [
+      for (final b in buckets)
+        ChartBucket(
+          label: days(b),
+          start: b.start,
+          end: b.end,
+          amount: b.amount,
         ),
     ];
   }
 
-  List<Widget> _rates(PeriodSummary summary, String currency) {
+  List<Widget> _rates(PeriodSummary summary, String currency, String when) {
     String money(double v) => formatMoney(v, currency: currency);
     String? detailOf(SpendingEntity? s) {
       if (s == null) return null;
       final description = s.description?.trim() ?? '';
       final what = description.isNotEmpty ? description : s.category.label;
-      return '$what · ${shortDate(s.date)}';
+      return '$what, ${shortDate(s.date)}';
     }
 
     final largest = summary.largestExpense;
@@ -344,7 +381,6 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         against: against,
         what: 'expenses',
       ),
-      SizedBox(height: 12.h),
       // A bigger smallest expense is neither good nor bad, so its change
       // has no colour.
       MonthlyRateCard(
@@ -360,18 +396,16 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         against: against,
         what: 'expenses',
       ),
-      SizedBox(height: 12.h),
       MonthlyRateCard(
         key: const ValueKey('stats-rate-savings'),
         title: 'Savings rate',
         icon: AppAssets.savings,
         value: rate == null ? null : formatPercent(rate),
         valueColor:
-            rate != null && rate < 0 ? statsBadColor : AppColors.lightGreen,
+            rate != null && rate < 0 ? AppColors.danger : AppColors.incomeText,
+        tint: CategoryTint.green,
         detail:
-            rate == null
-                ? 'No income in ${summary.period.label}'
-                : 'Of income left after spending',
+            rate == null ? 'No income $when' : 'Of income left after spending',
         previous: previousRate == null ? null : formatPercent(previousRate),
         change: summary.savingsRateChange,
         points: true,
@@ -403,78 +437,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  final String title;
-
-  const _SectionTitle(this.title);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(top: 16.h, bottom: 10.h),
-      child: Text(
-        title,
-        style: TextStyle(
-          color: AppColors.lightBlack,
-          fontSize: 16.sp,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-/// Week / Month / Year.
-class _KindSelector extends StatelessWidget {
-  final StatsPeriodKind kind;
-  final ValueChanged<StatsPeriodKind> onChanged;
-
-  const _KindSelector({required this.kind, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(4.r),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.segmentDark, AppColors.segmentLight],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ),
-        borderRadius: BorderRadius.circular(15.r),
-      ),
-      child: CupertinoSlidingSegmentedControl<StatsPeriodKind>(
-        thumbColor: AppColors.lightGreyish,
-        backgroundColor: Colors.transparent,
-        groupValue: kind,
-        onValueChanged: (value) {
-          if (value != null) onChanged(value);
-        },
-        children: {
-          for (final k in StatsPeriodKind.values)
-            k: Container(
-              // The minimum tap target, also on short screens.
-              constraints: const BoxConstraints(
-                minHeight: kMinInteractiveDimensionCupertino,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                periodKindLabel(k),
-                key: ValueKey('stats-period-${k.name}'),
-                style: TextStyle(
-                  color: k == kind ? AppColors.darkBlue : AppColors.white,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-        },
-      ),
-    );
-  }
-}
-
-/// "‹ October 2026 ›". [onNext] is null (and the arrow greyed out) for the
+/// "‹ October 2026 ›". [onNext] is null (and the arrow faded) for the
 /// period holding today, [onPrevious] for the one holding the oldest entry.
 class _PeriodStepper extends StatelessWidget {
   final String label;
@@ -489,31 +452,13 @@ class _PeriodStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget arrow(Key key, IconData icon, String semantics, VoidCallback? on) {
-      return CupertinoButton(
-        key: key,
-        padding: EdgeInsets.zero,
-        minimumSize: const Size.square(kMinInteractiveDimensionCupertino),
-        onPressed: on,
-        child: Icon(
-          icon,
-          size: 22.r,
-          semanticLabel: semantics,
-          color:
-              on == null
-                  ? AppColors.darkGrey.withValues(alpha: 0.4)
-                  : AppColors.darkBlue,
-        ),
-      );
-    }
-
     return Row(
       children: [
-        arrow(
-          const ValueKey('stats-prev'),
-          CupertinoIcons.chevron_left,
-          'Previous period',
-          onPrevious,
+        SkyIconButton(
+          key: const ValueKey('stats-prev'),
+          icon: CupertinoIcons.chevron_left,
+          semanticLabel: 'Previous period',
+          onPressed: onPrevious,
         ),
         Expanded(
           child: Center(
@@ -524,7 +469,7 @@ class _PeriodStepper extends StatelessWidget {
                 key: const ValueKey('stats-period-label'),
                 maxLines: 1,
                 style: TextStyle(
-                  color: AppColors.lightBlack,
+                  color: AppColors.white,
                   fontSize: 16.sp,
                   fontWeight: FontWeight.w700,
                 ),
@@ -532,114 +477,204 @@ class _PeriodStepper extends StatelessWidget {
             ),
           ),
         ),
-        arrow(
-          const ValueKey('stats-next'),
-          CupertinoIcons.chevron_right,
-          'Next period',
-          onNext,
+        SkyIconButton(
+          key: const ValueKey('stats-next'),
+          icon: CupertinoIcons.chevron_right,
+          semanticLabel: 'Next period',
+          onPressed: onNext,
         ),
       ],
     );
   }
 }
 
+typedef _Figure =
+    ({
+      String label,
+      String value,
+      String spoken,
+      String key,
+      Color color,
+      double? change,
+      bool higherIsBetter,
+      String? what,
+      String Function(double)? format,
+    });
+
 /// Income, spending and net for the period, each with its change against
-/// the previous period (or the same days of it while the period runs).
-class _OverviewCard extends StatelessWidget {
+/// the previous period (or the same days of it while the period runs), and
+/// one line under them saying what they are compared with.
+///
+/// The three stand side by side; when large text or long amounts leave too
+/// little room for that, they go under each other.
+class _Figures extends StatelessWidget {
   final PeriodSummary summary;
   final String currency;
 
-  const _OverviewCard({required this.summary, required this.currency});
+  const _Figures({required this.summary, required this.currency});
 
   @override
   Widget build(BuildContext context) {
     final against = Comparison.of(summary);
-    Widget row(
-      String label,
-      String value,
-      String key,
-      Color color,
-      double? change, {
-      bool higherIsBetter = true,
-      String? what,
-      String Function(double)? format,
-    }) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(color: AppColors.offWhite, fontSize: 12.sp),
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              key: ValueKey(key),
-              maxLines: 1,
-              style: TextStyle(
-                color: color,
-                fontSize: 20.sp,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          ChangeText(
-            key: ValueKey('$key-change'),
-            change: change,
-            against: against,
-            higherIsBetter: higherIsBetter,
-            what: what,
-            format: format,
-          ),
-        ],
-      );
+    // With nothing at all to compare with, the line underneath says so once,
+    // instead of a dash under every figure.
+    final comparable = !summary.previous.isEmpty;
+    final figures = <_Figure>[
+      (
+        label: 'Income',
+        value: plainAmount(summary.income),
+        spoken: formatMoney(summary.income, currency: currency),
+        key: 'stats-income',
+        color: AppColors.auroraGreen,
+        change: summary.incomeChange,
+        higherIsBetter: true,
+        what: 'income',
+        format: null,
+      ),
+      (
+        label: 'Spending',
+        value: plainAmount(summary.spending),
+        spoken: formatMoney(summary.spending, currency: currency),
+        key: 'stats-spending',
+        color: AppColors.white,
+        change: summary.spendingChange,
+        higherIsBetter: false,
+        what: 'spending',
+        format: null,
+      ),
+      (
+        label: 'Net',
+        value: plainAmount(summary.net, signed: true),
+        spoken: formatMoney(summary.net, currency: currency, signed: true),
+        key: 'stats-net',
+        color: summary.net < 0 ? AppColors.dangerOnSky : AppColors.white,
+        // An amount, not a percent: a percent of a negative or
+        // sign-flipping net reads wrong.
+        change: summary.netDifference,
+        higherIsBetter: true,
+        what: null,
+        format: plainAmount,
+      ),
+    ];
+
+    Widget figure(_Figure f) => SkyFigure(
+      label: f.label,
+      value: f.value,
+      valueSemantics: f.spoken,
+      valueKey: ValueKey(f.key),
+      color: f.color,
+    );
+    Widget change(_Figure f) => ChangeText(
+      key: ValueKey('${f.key}-change'),
+      change: f.change,
+      against: against,
+      higherIsBetter: f.higherIsBetter,
+      what: f.what,
+      format: f.format,
+      onSky: true,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final gap = 14.w;
+            final room = constraints.maxWidth - 2 * gap;
+            final widths = [for (final f in figures) _widthOf(context, f)];
+            final needed = widths.fold<double>(0, (sum, w) => sum + w);
+            final beside =
+                MediaQuery.textScalerOf(context).scale(1) <= 1.2 &&
+                needed * 0.75 <= room;
+            if (!beside) {
+              return Column(
+                children: [
+                  for (final (i, f) in figures.indexed) ...[
+                    if (i > 0) SizedBox(height: 10.h),
+                    MergeSemantics(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(flex: 3, child: figure(f)),
+                          if (comparable) ...[
+                            SizedBox(width: gap),
+                            Flexible(flex: 2, child: change(f)),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            }
+            // Equal columns when everything fits in them. Otherwise each gets
+            // room for its own width, so all three amounts shrink alike.
+            final equal = widths.every((w) => w <= room / 3);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (i, f) in figures.indexed) ...[
+                  if (i > 0) SizedBox(width: gap),
+                  Expanded(
+                    flex: equal ? 1 : widths[i].ceil(),
+                    child: MergeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          figure(f),
+                          if (comparable) ...[SizedBox(height: 2.h), change(f)],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+        SizedBox(height: 10.h),
+        Text(
+          comparable ? against.vs : 'Nothing ${against.inText} to compare with',
+          key: const ValueKey('stats-compared'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: AppColors.haze, fontSize: 12.sp),
+        ),
+      ],
+    );
+  }
+
+  /// The width [figure] takes unshrunk: the widest of its label, amount and
+  /// change.
+  static double _widthOf(BuildContext context, _Figure figure) {
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        maxLines: 1,
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
     }
 
-    Widget divider() => Padding(
-      padding: EdgeInsets.symmetric(vertical: 10.h),
-      child: Container(
-        height: 1,
-        color: AppColors.white.withValues(alpha: 0.2),
-      ),
+    final amount = measure(
+      figure.value,
+      TextStyle(fontSize: 18.sp, fontWeight: FontWeight.w700),
     );
-
-    return StatsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          row(
-            'Income',
-            formatMoney(summary.income, currency: currency),
-            'stats-income',
-            AppColors.lightGreen,
-            summary.incomeChange,
-            what: 'income',
-          ),
-          divider(),
-          row(
-            'Spending',
-            formatMoney(summary.spending, currency: currency),
-            'stats-spending',
-            AppColors.white,
-            summary.spendingChange,
-            higherIsBetter: false,
-            what: 'spending',
-          ),
-          divider(),
-          row(
-            'Net',
-            formatMoney(summary.net, currency: currency, signed: true),
-            'stats-net',
-            summary.net < 0 ? statsBadColor : AppColors.white,
-            // An amount, not a percent: a percent of a negative or
-            // sign-flipping net reads wrong.
-            summary.netDifference,
-            format: (v) => formatMoney(v, currency: currency, signed: true),
-          ),
-        ],
-      ),
-    );
+    final change =
+        measure(
+          ChangeText.sizeLabel(figure.change, format: figure.format),
+          ChangeText.textStyle,
+        ) +
+        9.sp +
+        4.w;
+    final label = measure(figure.label, TextStyle(fontSize: 13.sp));
+    // A pixel to spare, so rounding never shrinks a figure that fits.
+    return math.max(label, math.max(amount, change)) + 1;
   }
 }

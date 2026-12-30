@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart' show LinearProgressIndicator;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wisefox/core/utilities/formatters.dart';
+import 'package:wisefox/core/common/widgets/aurora_content.dart';
 import 'package:wisefox/features/dashboard/domain/entities/saving_entity.dart';
 import 'package:wisefox/features/dashboard/presentation/widgets/savings_card.dart';
 
@@ -29,7 +30,6 @@ void main() {
             savedAmount: saved,
             deadline: deadline ?? DateTime(2027, 3, 12),
             currency: currency,
-            height: 175,
             now: now,
             onTap: onTap,
           ),
@@ -39,9 +39,13 @@ void main() {
   }
 
   double barValue(WidgetTester tester) =>
-      tester
-          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
-          .value!;
+      tester.widget<AuroraProgressBar>(find.byType(AuroraProgressBar)).value;
+
+  test('plainAmount is the amount without its symbol', () {
+    expect(plainAmount(300000), '300,000');
+    expect(plainAmount(1500.5, signed: true), '+1,500.50');
+    expect(plainAmount(-250, signed: true), '-250');
+  });
 
   group('labels', () {
     test('days left counts calendar days', () {
@@ -72,21 +76,25 @@ void main() {
   ) async {
     await pumpCard(tester);
     expect(find.text('Rs. 250'), findsOneWidget);
-    expect(find.text('Rs. 1,000'), findsOneWidget);
-    expect(find.text('Due 12 Mar 2027 · 143 days left'), findsOneWidget);
+    expect(find.text('of 1,000'), findsOneWidget);
+    expect(find.text('by 12 Mar 2027, 143 days left'), findsOneWidget);
+    expect(find.text('25%'), findsOneWidget);
     expect(find.byKey(const ValueKey('savings-card-completed')), findsNothing);
     expect(barValue(tester), 0.25);
   });
 
   testWidgets('a past deadline shows Overdue in red', (tester) async {
     await pumpCard(tester, deadline: DateTime(2026, 9, 1));
-    expect(find.text('Due 1 Sep 2026 · Overdue'), findsOneWidget);
-    final rich = tester.widget<Text>(
+    expect(find.text('Overdue since 1 Sep 2026'), findsOneWidget);
+    final due = tester.widget<Text>(
       find.byKey(const ValueKey('savings-card-due')),
     );
-    final overdue = (rich.textSpan! as TextSpan).children!.single as TextSpan;
-    expect(overdue.text, ' · Overdue');
-    expect(overdue.style?.color, SavingsCard.overdueColor);
+    expect(due.style?.color, SavingsCard.overdueColor);
+  });
+
+  testWidgets('a deadline today says so', (tester) async {
+    await pumpCard(tester, deadline: DateTime(2026, 10, 20));
+    expect(find.text('by 20 Oct 2026, due today'), findsOneWidget);
   });
 
   testWidgets('a reached goal shows the Completed badge, not Overdue', (
@@ -105,7 +113,8 @@ void main() {
   testWidgets('a zero total gives an empty bar', (tester) async {
     await pumpCard(tester, saved: 0, total: 0, currency: 'USD');
     expect(barValue(tester), 0);
-    expect(find.text('\$0'), findsNWidgets(2));
+    expect(find.text('\$0'), findsOneWidget);
+    expect(find.text('of 0'), findsOneWidget);
     expect(find.byKey(const ValueKey('savings-card-completed')), findsNothing);
   });
 

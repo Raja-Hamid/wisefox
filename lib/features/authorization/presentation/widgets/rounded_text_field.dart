@@ -3,9 +3,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 
-/// The pill-shaped field used on the auth screens.
+/// The white pill-shaped field used on the auth screens.
 ///
 /// Its form value mirrors [controller]: it starts from the controller's text
 /// and follows every change, so a prefilled field validates without edits.
@@ -30,6 +31,10 @@ class RoundedTextField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final AutovalidateMode? autovalidateMode;
 
+  /// How much of the page under the field to keep in view while typing in it,
+  /// so the keyboard doesn't cover the button that follows.
+  final double spaceBelow;
+
   const RoundedTextField({
     super.key,
     required this.hintText,
@@ -46,6 +51,7 @@ class RoundedTextField extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.autovalidateMode,
+    this.spaceBelow = 0,
   });
 
   @override
@@ -102,18 +108,18 @@ class _RoundedTextFieldState extends State<RoundedTextField> {
             ? SvgPicture.asset(
               widget.icon!,
               colorFilter: const ColorFilter.mode(
-                AppColors.offWhite,
+                AppColors.muted,
                 BlendMode.srcIn,
               ),
-              height: 20.h,
-              width: 20.w,
+              height: 20.r,
+              width: 20.r,
             )
             : widget.prefixIcon != null
-            ? Icon(widget.prefixIcon, size: 20.sp, color: AppColors.offWhite)
+            ? Icon(widget.prefixIcon, size: 20.r, color: AppColors.muted)
             : null;
     if (glyph == null) return null;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16.w),
+      padding: EdgeInsets.only(left: 20.w, right: 14.w),
       child: glyph,
     );
   }
@@ -147,30 +153,41 @@ class _RoundedTextFieldState extends State<RoundedTextField> {
                   autofillHints: widget.autofillHints ?? const <String>[],
                   onChanged: widget.onChanged,
                   onSubmitted: widget.onSubmitted,
-                  padding: EdgeInsets.symmetric(vertical: 20.h),
+                  // Clears the night strip behind the clock (see AuroraPage)
+                  // and the field's own padding.
+                  scrollPadding: EdgeInsets.fromLTRB(
+                    20,
+                    AuroraPage.fieldClearance,
+                    20,
+                    28 + widget.spaceBelow,
+                  ),
+                  padding: EdgeInsets.symmetric(vertical: 17.h),
+                  cursorColor: AppColors.indigo,
+                  style: TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
                   decoration: BoxDecoration(
-                    color: AppColors.lightGreen.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(25.r),
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(100),
                     border: Border.all(
-                      color:
-                          state.hasError
-                              ? CupertinoColors.systemRed
-                              : AppColors.lightGreen,
-                      width: 1.w,
+                      color: state.hasError ? AppColors.danger : AppColors.line,
                     ),
                   ),
                   placeholder: widget.hintText,
                   placeholderStyle: TextStyle(
-                    color: CupertinoColors.white,
-                    fontSize: 14.sp,
+                    color: AppColors.muted,
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w400,
                   ),
                   prefix: _prefix(),
                   suffix:
                       toggle
                           ? Padding(
-                            // The 44 px target centres the icon about where
-                            // a 15.w inset put it.
-                            padding: EdgeInsets.only(right: 3.w),
+                            // The 44 px target centres the icon about as far
+                            // from the edge as the leading one.
+                            padding: EdgeInsets.only(right: 8.w),
                             child: GestureDetector(
                               key: const ValueKey('obscure-toggle'),
                               behavior: HitTestBehavior.opaque,
@@ -184,8 +201,8 @@ class _RoundedTextFieldState extends State<RoundedTextField> {
                                   _isObscure
                                       ? CupertinoIcons.eye_slash
                                       : CupertinoIcons.eye,
-                                  size: 20.sp,
-                                  color: CupertinoColors.systemGrey,
+                                  size: 20.r,
+                                  color: AppColors.muted,
                                   semanticLabel:
                                       _isObscure
                                           ? 'Show password'
@@ -200,13 +217,10 @@ class _RoundedTextFieldState extends State<RoundedTextField> {
             ),
             if (state.hasError)
               Padding(
-                padding: EdgeInsets.only(top: 6.h, left: 12.w),
+                padding: EdgeInsets.only(top: 6.h, left: 20.w, right: 20.w),
                 child: Text(
                   state.errorText!,
-                  style: TextStyle(
-                    color: CupertinoColors.systemRed,
-                    fontSize: 12.sp,
-                  ),
+                  style: TextStyle(color: AppColors.danger, fontSize: 13.sp),
                 ),
               ),
           ],

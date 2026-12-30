@@ -2,15 +2,15 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:wisefox/core/common/widgets/back_chevron_button.dart';
-import 'package:wisefox/core/common/widgets/background_gradient.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
+import 'package:wisefox/core/common/widgets/aurora_content.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/dialog_helpers.dart';
 import 'package:wisefox/core/utilities/validators.dart';
 import 'package:wisefox/dependency_injection.dart';
 import 'package:wisefox/features/profile/data/datasources/avatar_image_source.dart';
-import 'package:wisefox/core/common/widgets/rounded_gradient_button.dart';
 import 'package:wisefox/features/profile/domain/entities/profile_entity.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
@@ -35,9 +35,7 @@ class EditProfileScreen extends StatefulWidget {
   static const chooseFromLibraryLabel = 'Choose from library';
   static const removePhotoLabel = 'Remove photo';
 
-  /// One paragraph that wraps on its own (no hard line break).
-  static const introText =
-      'Update your profile information. Changes will reflect immediately.';
+  static const introText = 'Your name and photo, as shown on Home.';
 
   /// The message shown when the camera or photo library can't be opened.
   static String pickErrorMessage(Object error, AvatarSourceKind kind) {
@@ -188,138 +186,84 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       child: BlocBuilder<ProfileBloc, ProfileState>(
         buildWhen: (previous, current) => previous.profile != current.profile,
         builder: (context, state) {
-          return KeyboardAware(
-            builder:
-                (context, keyboardOpen) => CupertinoPageScaffold(
-                  child: BackgroundGradient(
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          top: MediaQuery.of(context).padding.top + 8.h,
-                          left: 0,
-                          right: 0,
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 10.w),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                BackChevronButton(
-                                  onPressed: () => Navigator.of(context).pop(),
-                                ),
-                                Text(
-                                  'Edit Profile',
-                                  style: TextStyle(
-                                    color: AppColors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 22.sp,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                SizedBox(width: 28.w),
-                              ],
-                            ),
-                          ),
-                        ),
-                        // With the keyboard open the header art is dropped and the
-                        // form card moves up under the title, so on a short screen
-                        // the focused field still has room above the keyboard.
-                        Padding(
-                          padding: EdgeInsets.only(
-                            top: keyboardOpen ? compactFormTop(context) : 100.h,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              if (!keyboardOpen) ...[
-                                _EditableAvatar(
-                                  onChangePhoto: () => _changePhoto(context),
-                                ),
-                                SizedBox(height: 25.h),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 30.w,
-                                  ),
-                                  child: Text(
-                                    EditProfileScreen.introText,
-                                    style: TextStyle(
-                                      color: AppColors.lightGreyish,
-                                      fontSize: 14.sp,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                                SizedBox(height: 45.h),
-                              ],
-                              Expanded(
-                                child: Container(
-                                  padding: EdgeInsets.all(30.r),
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.eggWhite,
-                                    borderRadius: BorderRadius.only(
-                                      topLeft: Radius.circular(30.0.r),
-                                      topRight: Radius.circular(30.0.r),
-                                    ),
-                                  ),
-                                  child: SingleChildScrollView(
-                                    child: Form(
-                                      key: _formKey,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          CustomTextField(
-                                            title: 'First Name',
-                                            hintedText: 'Enter your first name',
-                                            controller: _firstNameController,
-                                            prefixIcon: CupertinoIcons.person,
-                                            keyboardType: TextInputType.name,
-                                            textInputAction:
-                                                TextInputAction.next,
-                                            autofillHints: const [
-                                              AutofillHints.givenName,
-                                            ],
-                                            validator: Validators.validateName,
-                                          ),
-                                          SizedBox(height: 15.h),
-                                          CustomTextField(
-                                            title: 'Last Name',
-                                            hintedText: 'Enter your last name',
-                                            controller: _lastNameController,
-                                            prefixIcon: CupertinoIcons.person,
-                                            keyboardType: TextInputType.name,
-                                            textInputAction:
-                                                TextInputAction.done,
-                                            autofillHints: const [
-                                              AutofillHints.familyName,
-                                            ],
-                                            validator: Validators.validateName,
-                                            onSubmitted:
-                                                (_) => _submit(context),
-                                          ),
-                                          SizedBox(height: 30.h),
-                                          RoundedGradientButton(
-                                            title: 'Update',
-                                            onPressed: () => _submit(context),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-          );
+          return KeyboardAware(builder: _page);
         },
       ),
+    );
+  }
+
+  Widget _page(BuildContext context, bool keyboardOpen) {
+    return AuroraPage(
+      titleBar: const AuroraTitleBar(title: 'Edit profile'),
+      // With the keyboard open only the title row stays, so on a short
+      // screen the focused field still has room above the keyboard.
+      header: Column(
+        children: [
+          if (!keyboardOpen) ...[
+            SizedBox(height: 18.h),
+            _EditableAvatar(onChangePhoto: () => _changePhoto(context)),
+            SizedBox(height: 16.h),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24.w),
+              child: Text(
+                EditProfileScreen.introText,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.haze, fontSize: 14.sp),
+              ),
+            ),
+            SizedBox(height: 14.h),
+          ],
+        ],
+      ),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            24.w,
+            16.h,
+            24.w,
+            MediaQuery.paddingOf(context).bottom + 32.h,
+          ),
+          // One box, not a lazy list: a field scrolled away must stay in the
+          // form.
+          sliver: SliverToBoxAdapter(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CustomTextField(
+                    title: 'First name',
+                    hintedText: 'Enter your first name',
+                    controller: _firstNameController,
+                    prefixIcon: CupertinoIcons.person,
+                    keyboardType: TextInputType.name,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.givenName],
+                    validator: Validators.validateName,
+                  ),
+                  SizedBox(height: 16.h),
+                  CustomTextField(
+                    title: 'Last name',
+                    hintedText: 'Enter your last name',
+                    controller: _lastNameController,
+                    prefixIcon: CupertinoIcons.person,
+                    keyboardType: TextInputType.name,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.familyName],
+                    validator: Validators.validateName,
+                    onSubmitted: (_) => _submit(context),
+                  ),
+                  SizedBox(height: 28.h),
+                  AuroraButton(
+                    label: 'Save profile',
+                    onPressed: () => _submit(context),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -340,7 +284,7 @@ class _EditableAvatar extends StatelessWidget {
               previous.isAvatarBusy != current.isAvatarBusy,
       builder: (context, state) {
         final busy = state.isAvatarBusy;
-        final size = 120.r;
+        final size = 112.r;
         return Stack(
           children: [
             UserAvatar(
@@ -356,7 +300,11 @@ class _EditableAvatar extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.black.withValues(alpha: 0.45),
+                  // Opaque over an initial, which would tangle with the
+                  // spinner; a photo still shows through.
+                  color: AppColors.night.withValues(
+                    alpha: avatarUrlOf(state.profile) == null ? 1 : .78,
+                  ),
                 ),
                 child: CupertinoActivityIndicator(
                   color: AppColors.white,
@@ -365,7 +313,7 @@ class _EditableAvatar extends StatelessWidget {
               ),
             Positioned(
               right: 0,
-              bottom: 8.h,
+              bottom: 0,
               child: Semantics(
                 button: true,
                 enabled: !busy,
@@ -380,17 +328,15 @@ class _EditableAvatar extends StatelessWidget {
                     dimension: kMinInteractiveDimensionCupertino,
                     child: Align(
                       alignment: Alignment.bottomRight,
-                      child: Container(
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.white,
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.all(5.r),
+                      child: Opacity(
+                        opacity: busy ? .5 : 1,
+                        child: IconCircle(
+                          size: 34.r,
+                          background: AppColors.white,
                           child: Icon(
                             CupertinoIcons.camera_fill,
-                            color: AppColors.black,
-                            size: 20.sp,
+                            color: AppColors.indigo,
+                            size: 18.r,
                           ),
                         ),
                       ),

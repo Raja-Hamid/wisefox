@@ -1,13 +1,16 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
 import 'package:wisefox/features/profile/domain/entities/profile_entity.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
 import 'package:wisefox/features/profile/presentation/screens/change_password_screen.dart';
+import 'package:wisefox/features/profile/presentation/screens/delete_account_screen.dart';
 import 'package:wisefox/features/profile/presentation/screens/edit_profile_screen.dart';
 
 import '../../../../helpers/pump_app.dart';
@@ -15,9 +18,9 @@ import '../../../../helpers/pump_app.dart';
 class _MockProfileBloc extends MockBloc<ProfileEvent, ProfileState>
     implements ProfileBloc {}
 
-/// Edit Profile and Change Password, pushed inside a tab on a small phone
-/// (360x640), with the keyboard open: the header art makes way, so the first field stays fully
-/// above the keyboard.
+/// Edit Profile, Change Password and Delete Account, pushed inside a tab on
+/// a small phone (360x640), with the keyboard open: the header art makes
+/// way, so the first field stays fully above the keyboard.
 void main() {
   late _MockProfileBloc bloc;
 
@@ -78,10 +81,50 @@ void main() {
   testWidgets('Change Password drops its picture while the keyboard is open', (
     tester,
   ) async {
+    // The picture is the fox on the snow.
+    await pump(tester, const ChangePasswordScreen());
+    await tester.pumpAndSettle();
+    expect(find.byType(SvgPicture), findsOneWidget);
+
     await pump(tester, const ChangePasswordScreen(), keyboard: keyboard);
     await tester.pumpAndSettle();
+    expect(find.byType(SvgPicture), findsNothing);
     expect(find.byType(Image), findsNothing);
     final field = tester.getRect(find.byType(CupertinoTextField).first);
     expect(field.bottom, lessThanOrEqualTo(keyboardTop));
+  });
+
+  testWidgets('the last field and the button can be reached above the '
+      'keyboard', (tester) async {
+    await pump(tester, const ChangePasswordScreen(), keyboard: keyboard);
+    await tester.pumpAndSettle();
+    for (final target in [
+      find.byType(CupertinoTextField).last,
+      find.widgetWithText(AuroraButton, 'Change password'),
+    ]) {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(target).bottom, lessThanOrEqualTo(keyboardTop));
+    }
+  });
+
+  testWidgets('Delete Account keeps its field and button above the keyboard', (
+    tester,
+  ) async {
+    await pump(tester, const DeleteAccountScreen());
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('delete-confirm-field'));
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pump();
+    await pump(tester, const DeleteAccountScreen(), keyboard: keyboard);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(keyboardTop));
+    expect(
+      tester
+          .getRect(find.byKey(const ValueKey('delete-account-confirm')))
+          .bottom,
+      lessThanOrEqualTo(keyboardTop),
+    );
   });
 }

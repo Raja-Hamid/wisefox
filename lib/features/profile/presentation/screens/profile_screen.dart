@@ -1,11 +1,12 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:wisefox/core/common/widgets/back_chevron_button.dart';
-import 'package:wisefox/core/common/widgets/background_gradient.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
 import 'package:wisefox/core/common/widgets/error_retry.dart';
 import 'package:wisefox/core/common/widgets/user_avatar.dart';
+import 'package:wisefox/core/common/widgets/glass.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
+import 'package:wisefox/features/profile/domain/entities/profile_entity.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
@@ -18,6 +19,8 @@ import 'package:wisefox/features/profile/presentation/widgets/profile_tile.dart'
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  static const title = 'Profile';
 
   @override
   Widget build(BuildContext context) {
@@ -32,222 +35,130 @@ class ProfileScreen extends StatelessWidget {
       builder: (context, state) {
         final entity = state.profile;
         if (entity == null) {
-          if (state.status == ProfileStatus.failure) {
-            return _LoadError(message: state.loadError);
-          }
-          return const CupertinoPageScaffold(
-            child: BackgroundGradient(
-              child: Center(child: CupertinoActivityIndicator()),
-            ),
+          return AuroraPage(
+            titleBar: const AuroraTitleBar(title: title),
+            slivers: [
+              AuroraFill(
+                child:
+                    state.status == ProfileStatus.failure
+                        ? ErrorRetry(
+                          message:
+                              state.loadError ?? 'Could not load your profile.',
+                          onRetry:
+                              () => context.read<ProfileBloc>().add(
+                                const ProfileRefreshed(),
+                              ),
+                        )
+                        : const Center(child: CupertinoActivityIndicator()),
+              ),
+            ],
           );
         }
-        return CupertinoPageScaffold(
-          child: BackgroundGradient(
-            child: Stack(
-              children: [
-                Positioned(
-                  top: MediaQuery.of(context).padding.top + 8.h,
-                  left: 0,
-                  right: 0,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10.w),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        BackChevronButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        Text(
-                          'Profile',
-                          style: TextStyle(
-                            color: AppColors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 22.sp,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        CupertinoButton(
-                          key: const ValueKey('profile-sign-out'),
-                          padding: EdgeInsets.zero,
-                          onPressed: () => confirmSignOut(context),
-                          // An arrow leaving the box: "sign out".
-                          child: Icon(
-                            CupertinoIcons.square_arrow_left,
-                            size: 28.sp,
-                            color: AppColors.white,
-                            semanticLabel: 'Sign out',
-                          ),
-                        ),
-                      ],
-                    ),
+        return AuroraPage(
+          titleBar: const _TitleBar(),
+          header: _Header(profile: entity),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                24.w,
+                12.h,
+                24.w,
+                MediaQuery.paddingOf(context).bottom + 32.h,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  ProfileTile(
+                    key: const ValueKey('profile-edit'),
+                    title: 'Edit profile',
+                    icon: CupertinoIcons.pencil,
+                    chevron: true,
+                    onTap: () => _push(context, const EditProfileScreen()),
                   ),
-                ),
-                Padding(
-                  padding: EdgeInsets.only(top: 100.h),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      UserAvatar(
-                        firstName: entity.firstName,
-                        avatarUrl: avatarUrlOf(entity),
-                        size: 140.r,
-                      ),
-                      SizedBox(height: 10.h),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 30.w),
-                        child: Text(
-                          entity.fullName.isEmpty
-                              ? 'Your Profile'
-                              : entity.fullName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.lightGreyish,
-                            fontSize: 20.sp,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      if ((entity.email ?? '').isNotEmpty) ...[
-                        SizedBox(height: 4.h),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 30.w),
-                          child: Text(
-                            entity.email!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.lightGreyish.withValues(
-                                alpha: 0.85,
-                              ),
-                              fontSize: 14.sp,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                      SizedBox(height: 10.h),
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10.r),
-                        ),
-                        child: CupertinoButton(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 20.w,
-                            vertical: 5.h,
-                          ),
-                          // White, not the default system blue, which
-                          // reads poorly on the gradient.
-                          child: Text(
-                            'Edit Profile',
-                            key: const ValueKey('profile-edit'),
-                            style: TextStyle(
-                              color: AppColors.white,
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          onPressed:
-                              () => Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                  builder:
-                                      (context) => const EditProfileScreen(),
-                                ),
-                              ),
-                        ),
-                      ),
-                      SizedBox(height: 45.h),
-                      Expanded(
-                        child: Container(
-                          padding: EdgeInsets.all(30.r),
-                          width: double.infinity,
-                          height: double.infinity,
-                          decoration: BoxDecoration(
-                            color: AppColors.eggWhite,
-                            borderRadius: BorderRadius.only(
-                              topLeft: Radius.circular(30.0.r),
-                              topRight: Radius.circular(30.0.r),
-                            ),
-                          ),
-                          // The tab scaffold shrinks this page while a
-                          // screen pushed above it has the keyboard open, so
-                          // the tiles scroll instead of overflowing.
-                          child: SingleChildScrollView(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                ProfileTile(
-                                  title: 'Settings',
-                                  leadingIcon: CupertinoIcons.settings,
-                                  trailingIcon: CupertinoIcons.arrow_right,
-                                  onTap:
-                                      () => Navigator.push(
-                                        context,
-                                        CupertinoPageRoute(
-                                          builder:
-                                              (context) =>
-                                                  const SettingsScreen(),
-                                        ),
-                                      ),
-                                ),
-                                SizedBox(height: 10.h),
-                                ProfileTile(
-                                  title: 'Change Password',
-                                  leadingIcon: CupertinoIcons.lock,
-                                  trailingIcon: CupertinoIcons.arrow_right,
-                                  onTap:
-                                      () => Navigator.push(
-                                        context,
-                                        CupertinoPageRoute(
-                                          builder:
-                                              (context) =>
-                                                  const ChangePasswordScreen(),
-                                        ),
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  ProfileTile(
+                    title: 'Settings',
+                    icon: CupertinoIcons.settings,
+                    chevron: true,
+                    onTap: () => _push(context, const SettingsScreen()),
                   ),
-                ),
-              ],
+                  ProfileTile(
+                    title: 'Change password',
+                    icon: CupertinoIcons.lock,
+                    chevron: true,
+                    onTap: () => _push(context, const ChangePasswordScreen()),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         );
       },
     );
   }
+
+  static void _push(BuildContext context, Widget screen) =>
+      Navigator.push(context, CupertinoPageRoute(builder: (_) => screen));
 }
 
-class _LoadError extends StatelessWidget {
-  final String? message;
-
-  const _LoadError({this.message});
+class _TitleBar extends StatelessWidget {
+  const _TitleBar();
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      child: BackgroundGradient(
-        child: SafeArea(
-          child: Stack(
-            children: [
-              BackChevronButton(padding: EdgeInsets.all(10.w)),
-              ErrorRetry(
-                message: message ?? 'Could not load your profile.',
-                color: AppColors.lightGreyish,
-                onRetry:
-                    () => context.read<ProfileBloc>().add(
-                      const ProfileRefreshed(),
-                    ),
-              ),
-            ],
+    return AuroraTitleBar(
+      title: ProfileScreen.title,
+      actions: [
+        SkyIconButton(
+          key: const ValueKey('profile-sign-out'),
+          // An arrow leaving the box: "sign out".
+          icon: CupertinoIcons.square_arrow_left,
+          semanticLabel: 'Sign out',
+          onPressed: () => confirmSignOut(context),
+        ),
+      ],
+    );
+  }
+}
+
+/// The avatar, name and email on the sky.
+class _Header extends StatelessWidget {
+  final ProfileEntity profile;
+
+  const _Header({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final email = profile.email ?? '';
+    return Column(
+      children: [
+        SizedBox(height: 18.h),
+        UserAvatar(
+          firstName: profile.firstName,
+          avatarUrl: avatarUrlOf(profile),
+          size: 112.r,
+        ),
+        SizedBox(height: 16.h),
+        Text(
+          profile.fullName.isEmpty ? 'Your profile' : profile.fullName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: AppColors.white,
+            fontSize: 24.sp,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
           ),
         ),
-      ),
+        if (email.isNotEmpty) ...[
+          SizedBox(height: 2.h),
+          Text(
+            email,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: AppColors.haze, fontSize: 14.sp),
+          ),
+        ],
+        SizedBox(height: 14.h),
+      ],
     );
   }
 }

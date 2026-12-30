@@ -12,6 +12,7 @@ class AppAssets {
   static const String arrowDown = '$_icons/Arrow-Down-Icon.svg';
   static const String arrowRight = '$_icons/Arrow-Right.svg';
   static const String arrowUp = '$_icons/Arrow-Up-Icon.svg';
+  static const String book = '$_icons/Book.svg';
   static const String business = '$_icons/Business-Icon.svg';
   static const String car = '$_icons/Car-Icon.svg';
   static const String chartSquare = '$_icons/Chart-Square.svg';
@@ -19,14 +20,18 @@ class AppAssets {
   static const String email = '$_icons/Email.svg';
   static const String emptyWallet = '$_icons/Empty-Wallet.svg';
   static const String entertainment = '$_icons/Entertainment-Icon.svg';
+  static const String flag = '$_icons/Flag.svg';
   static const String food = '$_icons/Food-Icon.svg';
   static const String freelance = '$_icons/Freelance-Icon.svg';
+  static const String gift = '$_icons/Gift.svg';
   static const String google = '$_icons/Google.svg';
   static const String home = '$_icons/Home.svg';
+  static const String laptop = '$_icons/Laptop.svg';
   static const String lock = '$_icons/Lock.svg';
   static const String logo = '$_icons/Logo.svg';
   static const String microsoft = '$_icons/Microsoft.svg';
   static const String property = '$_icons/Property-Icon.svg';
+  static const String receipt = '$_icons/Receipt.svg';
   static const String salary = '$_icons/Salary-Icon.svg';
   static const String savings = '$_icons/Savings-Icon.svg';
   static const String shopping = '$_icons/Shopping-Icon.svg';
@@ -45,6 +50,7 @@ class AppAssets {
     arrowDown,
     arrowRight,
     arrowUp,
+    book,
     business,
     car,
     chartSquare,
@@ -52,14 +58,18 @@ class AppAssets {
     email,
     emptyWallet,
     entertainment,
+    flag,
     food,
     freelance,
+    gift,
     google,
     home,
+    laptop,
     lock,
     logo,
     microsoft,
     property,
+    receipt,
     salary,
     savings,
     shopping,

@@ -58,3 +58,20 @@ Future<void> tapWhenSteady(
   await tester.tap(finder);
   await tester.pump(const Duration(milliseconds: 300));
 }
+
+/// Types [amount] ("1250.50") on a money sheet's number pad, replacing what
+/// is there. Call it before typing in the sheet's text field: the pad is
+/// hidden while the system keyboard is open.
+Future<void> typeAmount(WidgetTester tester, String amount) async {
+  final delete = find.byKey(const ValueKey('keypad-delete'));
+  await pumpUntil(tester, delete);
+  // The sheet slides in; wait until it rests.
+  await tester.pump(const Duration(milliseconds: 600));
+  await tester.longPress(delete);
+  await tester.pump(const Duration(milliseconds: 100));
+  for (final character in amount.split('')) {
+    final name = character == '.' ? 'dot' : character;
+    await tester.tap(find.byKey(ValueKey('keypad-$name')));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}

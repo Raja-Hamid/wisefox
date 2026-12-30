@@ -1,12 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:wisefox/core/common/widgets/back_chevron_button.dart';
-import 'package:wisefox/core/common/widgets/background_gradient.dart';
-import 'package:wisefox/core/utilities/app_assets.dart';
+import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
+import 'package:wisefox/core/common/widgets/aurora_page.dart';
 import 'package:wisefox/core/utilities/app_colors.dart';
 import 'package:wisefox/core/utilities/validators.dart';
-import 'package:wisefox/core/common/widgets/rounded_gradient_button.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_event.dart';
 import 'package:wisefox/features/profile/presentation/bloc/profile_state.dart';
@@ -16,6 +14,9 @@ import 'package:wisefox/features/profile/presentation/widgets/keyboard_aware.dar
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
+
+  static const introText =
+      'Enter your current password, then choose a new one.';
 
   @override
   State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
@@ -82,185 +83,106 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         _clear();
         closeRoute(context);
       },
-      child: Builder(
-        builder: (context) {
-          return KeyboardAware(
-            builder:
-                (context, keyboardOpen) => CupertinoPageScaffold(
-                  child: BackgroundGradient(
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          top: MediaQuery.of(context).padding.top + 8.h,
-                          left: 0,
-                          right: 0,
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 10.w),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                BackChevronButton(
-                                  onPressed: () => Navigator.of(context).pop(),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    'Change Password',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: AppColors.white,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 22.sp,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                                // Same width as the back button, so the title
-                                // stays centred.
-                                const SizedBox(
-                                  width: kMinInteractiveDimensionCupertino,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        // With the keyboard open the header art is dropped and the
-                        // form card moves up under the title, so on a short screen
-                        // the focused field still has room above the keyboard.
-                        Padding(
-                          padding: EdgeInsets.only(
-                            top: keyboardOpen ? compactFormTop(context) : 125.h,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              if (!keyboardOpen) ...[
-                                Image.asset(
-                                  AppAssets.password,
-                                  height: 150.r,
-                                  width: 150.r,
-                                ),
-                                SizedBox(height: 25.h),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 30.w,
-                                  ),
-                                  child: Text(
-                                    'Enter your current password, then choose\na new one.',
-                                    style: TextStyle(
-                                      color: AppColors.lightGreyish,
-                                      fontSize: 16.sp,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                                SizedBox(height: 30.h),
-                              ],
-                              Expanded(
-                                child: Container(
-                                  padding: EdgeInsets.all(30.r),
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.eggWhite,
-                                    borderRadius: BorderRadius.only(
-                                      topLeft: Radius.circular(30.0.r),
-                                      topRight: Radius.circular(30.0.r),
-                                    ),
-                                  ),
-                                  child: SingleChildScrollView(
-                                    child: Form(
-                                      key: _formKey,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          CustomTextField(
-                                            key: const ValueKey(
-                                              'current-password-field',
-                                            ),
-                                            title: 'Current Password',
-                                            hintedText:
-                                                'Enter your current password',
-                                            controller:
-                                                _currentPasswordController,
-                                            prefixIcon: CupertinoIcons.lock,
-                                            obscureText: true,
-                                            showObscureToggle: true,
-                                            textInputAction:
-                                                TextInputAction.next,
-                                            autofillHints: const [
-                                              AutofillHints.password,
-                                            ],
-                                            validator: _validateCurrent,
-                                          ),
-                                          SizedBox(height: 15.h),
-                                          CustomTextField(
-                                            key: const ValueKey(
-                                              'new-password-field',
-                                            ),
-                                            title: 'New Password',
-                                            hintedText: 'Enter a new password',
-                                            controller: _passwordController,
-                                            prefixIcon: CupertinoIcons.lock,
-                                            obscureText: true,
-                                            showObscureToggle: true,
-                                            textInputAction:
-                                                TextInputAction.next,
-                                            autofillHints: const [
-                                              AutofillHints.newPassword,
-                                            ],
-                                            validator: _validateNew,
-                                          ),
-                                          SizedBox(height: 15.h),
-                                          CustomTextField(
-                                            key: const ValueKey(
-                                              'confirm-password-field',
-                                            ),
-                                            title: 'Confirm New Password',
-                                            hintedText:
-                                                'Enter the new password again',
-                                            controller:
-                                                _confirmPasswordController,
-                                            prefixIcon: CupertinoIcons.lock,
-                                            obscureText: true,
-                                            showObscureToggle: true,
-                                            textInputAction:
-                                                TextInputAction.done,
-                                            autofillHints: const [
-                                              AutofillHints.newPassword,
-                                            ],
-                                            validator:
-                                                (value) =>
-                                                    Validators.validateConfirmPassword(
-                                                      value,
-                                                      _passwordController.text,
-                                                    ),
-                                            onSubmitted:
-                                                (_) => _submit(context),
-                                          ),
-                                          SizedBox(height: 30.h),
-                                          RoundedGradientButton(
-                                            title: 'Update',
-                                            onPressed: () => _submit(context),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-          );
-        },
+      child: KeyboardAware(builder: _page),
+    );
+  }
+
+  Widget _page(BuildContext context, bool keyboardOpen) {
+    final foxWidth = 84.r;
+    return AuroraPage(
+      titleBar: const AuroraTitleBar(title: 'Change password'),
+      fox: !keyboardOpen,
+      foxX: 0.5,
+      foxWidth: foxWidth,
+      // With the keyboard open only the title row stays, so on a short
+      // screen the focused field still has room above the keyboard.
+      header: Column(
+        children: [
+          if (!keyboardOpen) ...[
+            SizedBox(height: 12.h),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24.w),
+              child: Text(
+                ChangePasswordScreen.introText,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.haze, fontSize: 15.sp),
+              ),
+            ),
+            // Room for the fox.
+            SizedBox(height: foxWidth),
+          ],
+        ],
       ),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            24.w,
+            16.h,
+            24.w,
+            MediaQuery.paddingOf(context).bottom + 32.h,
+          ),
+          // One box, not a lazy list: a field scrolled away must stay in the
+          // form.
+          sliver: SliverToBoxAdapter(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CustomTextField(
+                    key: const ValueKey('current-password-field'),
+                    title: 'Current password',
+                    hintedText: '',
+                    controller: _currentPasswordController,
+                    prefixIcon: CupertinoIcons.lock,
+                    obscureText: true,
+                    showObscureToggle: true,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.password],
+                    validator: _validateCurrent,
+                  ),
+                  SizedBox(height: 16.h),
+                  CustomTextField(
+                    key: const ValueKey('new-password-field'),
+                    title: 'New password',
+                    hintedText: '8+ characters',
+                    controller: _passwordController,
+                    prefixIcon: CupertinoIcons.lock,
+                    obscureText: true,
+                    showObscureToggle: true,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.newPassword],
+                    validator: _validateNew,
+                  ),
+                  SizedBox(height: 16.h),
+                  CustomTextField(
+                    key: const ValueKey('confirm-password-field'),
+                    title: 'Confirm new password',
+                    hintedText: '',
+                    controller: _confirmPasswordController,
+                    prefixIcon: CupertinoIcons.lock,
+                    obscureText: true,
+                    showObscureToggle: true,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.newPassword],
+                    validator:
+                        (value) => Validators.validateConfirmPassword(
+                          value,
+                          _passwordController.text,
+                        ),
+                    onSubmitted: (_) => _submit(context),
+                  ),
+                  SizedBox(height: 28.h),
+                  AuroraButton(
+                    label: 'Change password',
+                    onPressed: () => _submit(context),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
