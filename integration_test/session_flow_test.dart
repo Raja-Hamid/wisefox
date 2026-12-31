@@ -49,7 +49,8 @@ void main() {
       await pumpUntil(tester, find.byType(SignInScreen));
     }
     if (find.byType(OnboardingScreens).evaluate().isNotEmpty) {
-      await tester.tap(find.text('Skip'));
+      // On a fresh install this page is still sliding in.
+      await tapWhenSteady(tester, find.text('Skip'));
       await pumpUntil(tester, find.byType(SignInScreen));
     }
     await tester.pump(const Duration(milliseconds: 600));

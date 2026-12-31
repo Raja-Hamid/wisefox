@@ -280,7 +280,7 @@ class _GlassStrip extends StatelessWidget {
     // BackdropFilter can't see the page.
     return ClipRect(
       child: BackdropFilter(
-        filter: glassFilter(16 * shown),
+        filter: glassFilter(sigma: 16, strength: shown),
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(

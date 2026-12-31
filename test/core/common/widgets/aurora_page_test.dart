@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wisefox/core/common/widgets/aurora_buttons.dart';
@@ -257,5 +258,44 @@ void main() {
     expect(tester.getTopLeft(find.byType(AuroraTabTitle)).dy, top);
     done.complete();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('The glass strip fades in without a flash', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final shot = GlobalKey();
+    await tester.pumpApp(
+      RepaintBoundary(
+        key: shot,
+        child: AuroraPage(
+          controller: controller,
+          titleBar: const AuroraTabTitle('Savings'),
+          header: const SizedBox(height: 300),
+          slivers: const [SliverToBoxAdapter(child: SizedBox(height: 3000))],
+        ),
+      ),
+    );
+
+    // The strip's purple corner, away from its text and edge.
+    Future<List<int>> corner() async {
+      final boundary =
+          shot.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = (await image.toByteData())!;
+        final at = (12 * image.width + 12) * 4;
+        image.dispose();
+        return [for (var i = 0; i < 3; i++) bytes.getUint8(at + i)];
+      }))!;
+    }
+
+    final rest = await corner();
+    controller.jumpTo(1);
+    await tester.pump();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    final started = await corner();
+    for (var i = 0; i < 3; i++) {
+      expect(started[i], closeTo(rest[i], 8), reason: '$rest then $started');
+    }
   });
 }

@@ -5,15 +5,25 @@ import 'package:wisefox/core/utilities/app_colors.dart';
 
 /// Blurs what is behind and lifts its colours, as glass does. For the few
 /// controls that content scrolls under: each one costs a pass over the screen.
-ui.ImageFilter glassFilter([double sigma = 14]) => ui.ImageFilter.compose(
-  outer: const ColorFilter.matrix(<double>[
-    1.473, -.429, -.044, 0, 0, //
-    -.127, 1.171, -.044, 0, 0,
-    -.127, -.429, 1.556, 0, 0,
-    0, 0, 0, 1, 0,
-  ]),
-  inner: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-);
+///
+/// [strength] scales both, from 0 (nothing changes) to 1, for glass that fades
+/// in.
+ui.ImageFilter glassFilter({double sigma = 14, double strength = 1}) {
+  // Between "leave the colour as it is" and the full lift.
+  double mix(double same, double lifted) => same + (lifted - same) * strength;
+  return ui.ImageFilter.compose(
+    outer: ColorFilter.matrix(<double>[
+      mix(1, 1.473), mix(0, -.429), mix(0, -.044), 0, 0, //
+      mix(0, -.127), mix(1, 1.171), mix(0, -.044), 0, 0,
+      mix(0, -.127), mix(0, -.429), mix(1, 1.556), 0, 0,
+      0, 0, 0, 1, 0,
+    ]),
+    inner: ui.ImageFilter.blur(
+      sigmaX: sigma * strength,
+      sigmaY: sigma * strength,
+    ),
+  );
+}
 
 /// A glass capsule (a disc when square) for controls on the sky: brighter at
 /// the top left, with light caught along its rim.
